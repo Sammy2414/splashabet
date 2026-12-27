@@ -1,0 +1,11 @@
+{
+  "name": "splashabet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A free online word game: name something in the category, sink its first letter, beat the shark.",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test"
+  }
+}
