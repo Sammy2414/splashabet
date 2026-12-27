@@ -173,6 +173,12 @@ export function createScene(canvas, { onTap, calm = false }) {
   });
   const hits = pads.map(p => p.hit);
 
+  // A foam ring threads the letters together and stays whole as they sink.
+  const hoop = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: '#fff1cf', roughness: .7 }));
+  hoop.castShadow = hoop.receiveShadow = true;
+  let hoopFor = null;
+  scene.add(hoop);
+
   // ---- lane rope: the visible clock --------------------------------------
   const rope = new THREE.InstancedMesh(new THREE.SphereGeometry(.17, 12, 8), new THREE.MeshStandardMaterial({ roughness: .45 }), FLOATS);
   rope.castShadow = true;
@@ -284,6 +290,12 @@ export function createScene(canvas, { onTap, calm = false }) {
     const [f, s] = pickShape(w, h);
     half = s.ring.map(r => r + REACH); corner = s.corner + REACH;
     perimeter = around(half, corner);
+    if (hoopFor !== s) {
+      hoopFor = s;
+      const pts = Array.from({ length: 80 }, (_, i) => { const o = track(i / 80, {}, s.ring, s.corner); return new THREE.Vector3(o.x, -.2, o.z); });
+      hoop.geometry.dispose();
+      hoop.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 160, .38, 12, true);
+    }
     // Clockwise from the top.
     const spots = pads.map((_, i) => { const o = track(.5 - i / pads.length, {}, s.ring, s.corner); return [o.x, o.z]; });
     spots.forEach(([x, z], i) => { const p = pads[i]; p.tx = x; p.tz = z; if (first) { p.x = x; p.z = z; } });
