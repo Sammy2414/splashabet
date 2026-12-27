@@ -25,6 +25,7 @@ test('tapping sinks the letter, scores, and passes the turn', () => {
   assert.equal(t.tap('?'), 'bad-letter');
   assert.equal(t.tap(''), 'bad-letter');
   assert.equal(t.tap('CD'), 'bad-letter');
+  assert.equal(t.tap('Q'), 'bad-letter');
 });
 
 test('only the current swimmer can tap, and only for the current move', () => {
@@ -57,7 +58,7 @@ test('losing a ring with some left starts a new round with every letter back', (
 test('pearls: hard letters give one, a pass spends one', () => {
   const t = setup(['Ana', 'Ben']);
   const a = t.cur();
-  t.tap('Z');
+  t.tap('K');
   assert.equal(a.pearls, 2);
   const b = t.cur();
   assert.equal(t.g.pass(b.id, t.s.move, t.now), 'ok');
@@ -79,7 +80,7 @@ test('typed mode checks the first letter and repeats', () => {
 test('a challenge that passes refloats the letter and costs a ring', () => {
   const t = setup(['Ana', 'Ben', 'Cy'], { rings: 3 });
   const a = t.cur();
-  t.tap('Q');
+  t.tap('J');
   const [b, c] = t.s.players.filter(p => p !== a);
   assert.equal(t.g.challenge(a.id, t.now), 'not-now');
   assert.equal(t.g.challenge(b.id, t.now), 'ok');
@@ -110,7 +111,7 @@ test('ties and silence keep the word, and the lap resumes instead of restarting'
   assert.equal(t.s.sunk, 'AB');
 });
 
-test('sinking all 26 letters is a clean sweep: a ring back and a faster shark', () => {
+test('sinking every letter is a clean sweep: a ring back and a faster shark', () => {
   const t = setup(['Ana', 'Ben'], { rings: 3 });
   t.s.players[0].rings = 2;
   for (const l of LETTERS) assert.equal(t.tap(l), 'ok');
@@ -161,5 +162,5 @@ test('categories: unique ids and no repeated prompts', () => {
   const all = PACKS.flatMap(p => p.items);
   assert.equal(new Set(PACKS.map(p => p.id)).size, PACKS.length);
   assert.equal(new Set(all.map(c => c.toLowerCase())).size, all.length);
-  assert.ok(all.length > 190, `${all.length} prompts`);
+  assert.ok(all.length > 400, `${all.length} prompts`);
 });

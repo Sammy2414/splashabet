@@ -2,8 +2,8 @@
 // hosts the game passes in `now`, which also makes the rules easy to test.
 import { PACKS } from './categories.js';
 
-export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-export const PEARLS = 'JKQUVXYZ';           // hard letters carry a pearl
+export const LETTERS = 'ABCDEFGHIJKLMNOPRSTW';   // the ones that start plenty of words
+export const PEARLS = 'IJKNO';           // hard letters carry a pearl
 export const MAX_PLAYERS = 10;
 export const MAX_PEARLS = 3;
 export const LAPS = [6, 8, 10, 15, 20];

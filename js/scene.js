@@ -2,12 +2,10 @@
 // sunk, how far round the shark is, and whose colour the rope should wear.
 import * as THREE from 'three';
 import { letterGeometry } from './letters3d.js';
+import { LETTERS, PEARLS } from './game.js';
 
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const PEARLY = 'JKQUVXYZ';
 const FOAM = ['#f0443e', '#f07800', '#d6317f', '#7446d8', '#0f7fd0'];
-const ROWS = [[4, 4, 4, 4, 4, 4, 2], [5, 4, 5, 4, 5, 3], [6, 5, 6, 5, 4], [7, 6, 7, 6], [9, 8, 9]];
-const DX = 2.3, DZ = 2.12, MARGIN = 1.75, FLOATS = 64;
+const OUTER = 13, R_OUT = 5.35, R_IN = 2.95, MARGIN = 1.6, FLOATS = 64;
 const { sin, cos, PI, hypot, min, max, random } = Math;
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (a, b, dt, k) => lerp(b, a, Math.exp(-k * dt));
@@ -165,7 +163,7 @@ export function createScene(canvas, { onTap, calm = false }) {
     glyph.castShadow = glyph.receiveShadow = true;
     const hit = new THREE.Mesh(hitGeo, hitMat); hit.position.y = .5; hit.userData.i = i;
     g.add(pad, glyph, hit);
-    if (PEARLY.includes(ch)) {
+    if (PEARLS.includes(ch)) {
       const p = new THREE.Mesh(pearlGeo, pearlMat); p.position.set(.84, .4, .4); p.castShadow = true; g.add(p);
     }
     const foam = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .55, depthWrite: false }));
@@ -194,6 +192,15 @@ export function createScene(canvas, { onTap, calm = false }) {
     return new THREE.ExtrudeGeometry(s, { depth: .08, bevelSize: .08, bevelThickness: .08, bevelSegments: 2 }).rotateX(-PI / 2);
   })(), padMats[1]);
   star.castShadow = true; scene.add(star);
+  // A sandbar in the middle of the rings, low enough to hide no letters.
+  const islet = new THREE.Group();
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 12), new THREE.MeshStandardMaterial({ color: '#ffdf9f', roughness: 1 }));
+  mound.scale.set(1.3, .3, 1.15); mound.receiveShadow = true;
+  const shell = new THREE.Mesh(star.geometry, padMats[0]);
+  shell.position.set(.1, .3, .1); shell.rotation.y = .4; shell.castShadow = true;
+  const surf = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .6, depthWrite: false }));
+  surf.position.y = .05; surf.scale.set(1.35, 1, 1.2);
+  islet.add(mound, shell, surf); scene.add(islet);
 
   // ---- splashes ----------------------------------------------------------
   const DROPS = 90, drops = [], tmp = new THREE.Object3D();
@@ -217,13 +224,14 @@ export function createScene(canvas, { onTap, calm = false }) {
   }
 
   // ---- layout and camera -------------------------------------------------
-  let half = [6, 6], corner = 2.4, perimeter = 1, size = [0, 0], inset = { top: 0, bottom: 0 };
-  function place(rows) {
-    const spots = [], h = (rows.length - 1) * DZ / 2;
-    const even = rows[0] === rows[1] ? DX / 4 : 0;       // equal rows interlock by leaning left and right
-    rows.forEach((n, r) => { for (let c = 0; c < n; c++) spots.push([(c - (n - 1) / 2) * DX + (r % 2 ? even : -even), r * DZ - h]); });
-    return { spots, half: [(max(...rows) - 1) * DX / 2 + even + 1.1 + MARGIN, h + 1.1 + MARGIN] };
-  }
+  const reach = R_OUT + 1.1 + MARGIN;
+  let half = [reach, reach], corner = reach, perimeter = 1, size = [0, 0], inset = { top: 0, bottom: 0 };
+  // Two rings, read clockwise from the top: the outer one first, then the inner.
+  const spots = [...LETTERS].map((_, i) => {
+    const [k, n, r] = i < OUTER ? [i, OUTER, R_OUT] : [i - OUTER, LETTERS.length - OUTER, R_IN];
+    const a = k / n * PI * 2;
+    return [sin(a) * r, -cos(a) * r];
+  });
   // A rounded rectangle walked by distance, starting at the middle of the front edge.
   function track(f, out) {
     const [a, b] = half, sx = a - corner, sz = b - corner, q = corner * PI / 2;
@@ -244,7 +252,7 @@ export function createScene(canvas, { onTap, calm = false }) {
     // Pull back until the rope, and the shark's fin, sit inside the free area.
     const availW = w - 12, availH = max(120, h - inset.top - inset.bottom);
     const pts = [];
-    for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [0, 1.2]) pts.push([x * (hw[0] + .6), y, z * (hw[1] + .6)]);
+    for (let i = 0; i < 24; i++) for (const y of [0, 1.2]) pts.push([sin(i * PI / 12) * (hw[0] + .6), y, cos(i * PI / 12) * (hw[1] + .6)]);
     camera.aspect = w / h; camera.clearViewOffset(); camera.updateProjectionMatrix();
     let lo = 8, hi = 150, box;
     for (let i = 0; i < 22; i++) {
@@ -267,17 +275,12 @@ export function createScene(canvas, { onTap, calm = false }) {
     size = [w, h];
     renderer.setPixelRatio(min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
-    let best;
-    for (const rows of ROWS) {
-      const p = place(rows), f = frame(p.half, w, h);
-      if (!best || f.d < best.f.d) best = { p, f };
-    }
-    half = best.p.half;
+    const f = frame(half, w, h);
     perimeter = 4 * (half[0] + half[1] - 2 * corner) + 2 * PI * corner;
-    best.p.spots.forEach(([x, z], i) => { const p = pads[i]; p.tx = x; p.tz = z; if (first) { p.x = x; p.z = z; } });
-    base.set(0, sin(PITCH) * best.f.d, cos(PITCH) * best.f.d);
+    spots.forEach(([x, z], i) => { const p = pads[i]; p.tx = x; p.tz = z; if (first) { p.x = x; p.z = z; } });
+    base.set(0, sin(PITCH) * f.d, cos(PITCH) * f.d);
     camera.position.copy(base); camera.lookAt(0, 0, 0);
-    camera.setViewOffset(w, h, 0, Math.round(best.f.dy), w, h);
+    camera.setViewOffset(w, h, 0, Math.round(f.dy), w, h);
     const shore = -half[1] - 2.1;
     water.material.uniforms.shore.value = shore;
     water.material.uniforms.depth.value = 2 * half[1] + 7;

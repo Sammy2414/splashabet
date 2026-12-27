@@ -32,7 +32,7 @@ function icon(name) {
 let kind = 'home';            // home | local | host | guest
 let game = null, net = null, me = 0, view = null, seenNews = 0, endsAt = 0, shownMove = -1, bannerKey = '';
 let links = new Map();        // host only: connection -> { id, token }
-let settings = cleanSettings(store.get('settings', defaults()));
+let settings = cleanSettings(store.get('settings2', defaults()));
 let scene = null, busy = false;
 
 const local = () => kind === 'local';
@@ -194,7 +194,7 @@ function renderBanner() {
   } else if (v.phase === 'caught') {
     const left = p?.rings ?? 0;
     box.append(el('strong', {}, 'Gulp!'), `The shark caught ${you ? 'you' : p?.name}. ` + (left ? `${left} ${left === 1 ? 'ring' : 'rings'} left` : solo ? 'No rings left' : you ? "You're out" : `${p?.name} is out`));
-  } else box.append(el('strong', {}, 'Clean sweep!'), 'All 26 sunk. A ring back for everyone still in, and a faster shark');
+  } else box.append(el('strong', {}, 'Clean sweep!'), 'All 20 sunk. A ring back for everyone still in, and a faster shark');
   b.replaceChildren(box);
 }
 
@@ -284,7 +284,7 @@ function buildOptions() {
 function readOptions() {
   const f = new FormData($('options'));
   settings = cleanSettings({ lap: +f.get('lap'), rings: +f.get('rings'), mode: f.get('mode'), packs: f.getAll('packs'), custom: $('custom').value.split('\n') });
-  store.set('settings', settings);
+  store.set('settings2', settings);
   game?.configure(settings);
   if (kind === 'host') publish();
 }
@@ -488,6 +488,7 @@ $('wordform').addEventListener('submit', e => {
   e.preventDefault();
   const word = $('word').value.trim(), letter = word[0]?.toUpperCase() ?? '';
   if (!myTurn()) return;
+  if (/[QUVXYZ]/.test(letter)) { say(`There's no ${letter} on the board`); return play('no'); }
   if (word.length < 2 || !LETTERS.includes(letter)) return answer('bad-word', {});
   if (view.sunk.includes(letter)) { say(`${letter} has already sunk`); scene?.refuse(letter); return play('no'); }
   act({ t: 'tap', letter, word, move: view.move });

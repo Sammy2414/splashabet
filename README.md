@@ -9,9 +9,9 @@ last swimmer with a ring wins.
 
 - **Online rooms** for 2 to 10 players: share a link or a five-letter code. No accounts.
 - **One device**: pass a phone around, or swim solo for a best score.
-- **12 category packs** with 197 categories, plus your own.
+- **18 category packs** with 427 categories, plus your own.
 - **Spoken or typed answers.** Spoken suits a voice call; typed suits a group chat.
-- **Pearls** on hard letters (J K Q U V X Y Z) buy a pass. **Questioning** a word puts it to a vote.
+- **Pearls** on harder letters (I J K N O) buy a pass. **Questioning** a word puts it to a vote.
 
 ## Put it online for free
 
