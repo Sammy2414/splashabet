@@ -3,12 +3,10 @@
 import { PACKS } from './categories.js';
 
 export const LETTERS = 'ABCDEFGHIJKLMNOPRSTW';   // the ones that start plenty of words
-export const PEARLS = 'IJKNO';           // hard letters carry a pearl
 export const MAX_PLAYERS = 10;
-export const MAX_PEARLS = 3;
 export const LAPS = [6, 8, 10, 15, 20];
 export const RINGS = [1, 2, 3, 5];
-const T = { ready: 4200, caught: 3600, sweep: 3400, vote: 15000 };
+const T = { draw: 45000, caught: 3600, sweep: 3400, vote: 15000 };
 
 export const defaults = () => ({ lap: 10, rings: 3, mode: 'say', packs: PACKS.map(p => p.id), custom: [] });
 
@@ -32,7 +30,7 @@ export function cleanSettings(s = {}) {
 export function createGame({ local = false, settings } = {}, random = Math.random) {
   const g = {
     local, phase: 'lobby', settings: cleanSettings(settings), players: [], turn: -1, move: 0, round: 0,
-    category: '', pack: '', sunk: '', words: [], last: null, deadline: 0, lapMs: 0, vote: null, news: null, sweeps: 0,
+    category: '', pack: '', options: [], pending: '', sunk: '', words: [], last: null, deadline: 0, lapMs: 0, vote: null, news: null, sweeps: 0,
   };
   let deck = [], nextId = 1, starter = 0;
 
@@ -47,7 +45,7 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
     for (let i = 2, base = name.slice(0, 11); taken(name); i++) name = `${base} ${i}`;
     let color = 0;
     while (g.players.some(p => p.color === color)) color++;
-    const p = { id: nextId++, name, color, rings: 0, pearls: 0, score: 0, online: true };
+    const p = { id: nextId++, name, color, rings: 0, score: 0, online: true };
     g.players.push(p);
     return p;
   }
@@ -56,6 +54,7 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
     const i = g.players.findIndex(p => p.id === id);
     if (i < 0) return;
     const mine = i === g.turn, playing = g.phase !== 'lobby' && g.phase !== 'over';
+    if (mine) unsink();
     g.players.splice(i, 1);
     if (i <= g.turn) g.turn--;                // so advance() lands on the next in line
     if (g.last?.id === id) g.last = null;
@@ -70,7 +69,10 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
     const p = get(id);
     if (!p || p.online === on) return;
     p.online = on;
-    if (!on && g.phase === 'turn' && current() === p) { advance(); startLap(now); }
+    if (!on && current() === p) {
+      if (g.phase === 'turn') { unsink(); advance(); startLap(now); }
+      else if (g.phase === 'draw') advance();
+    }
     if (!on && g.phase === 'vote') tally(now);
   }
 
@@ -83,7 +85,7 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
         [deck[i], deck[j]] = [deck[j], deck[i]];
       }
     }
-    [g.category, g.pack] = deck.pop();
+    return deck.pop();
   }
 
   const solo = () => g.players.length === 1;
@@ -95,7 +97,7 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
     g.solo = solo();
     deck = [];
     g.round = g.sweeps = 0;
-    for (const p of g.players) Object.assign(p, { rings: g.settings.rings, pearls: 1, score: 0 });
+    for (const p of g.players) Object.assign(p, { rings: g.settings.rings, score: 0 });
     g.turn = (starter++ % g.players.length) - 1;
     advance();
     newRound(now);
@@ -104,8 +106,34 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
 
   function newRound(now) {
     g.round++;
-    draw();
-    Object.assign(g, { sunk: '', words: [], last: null, vote: null, phase: 'ready', deadline: now + T.ready });
+    // Two to choose from. (A deck of one custom category offers just that.)
+    const a = draw();
+    let b = draw();
+    for (let i = 0; i < 3 && b[0] === a[0]; i++) b = draw();
+    Object.assign(g, {
+      category: '', pack: '', options: b[0] === a[0] ? [a] : [a, b], pending: '', sunk: '', words: [], last: null, vote: null,
+      phase: 'draw', deadline: g.local ? 0 : now + T.draw,       // online, a sleepy chooser can't stall the room
+    });
+  }
+
+  function choose(id, i) {
+    if (g.phase !== 'draw' || g.category || current()?.id !== id || !g.options[i]) return 'not-now';
+    [g.category, g.pack] = g.options[i];
+    deck.unshift(...g.options.filter((_, k) => k !== i));      // the other one can come up later
+    tell('chose', { id });
+    return 'ok';
+  }
+
+  function begin(id, now) {
+    if (g.phase !== 'draw' || !g.category || current()?.id !== id) return 'not-now';
+    startLap(now);
+    return 'ok';
+  }
+
+  // Take back a letter that was tapped but never confirmed.
+  function unsink() {
+    if (g.pending) g.sunk = g.sunk.replace(g.pending, '');
+    g.pending = '';
   }
 
   // Next swimmer who still has a ring, preferring those who are connected.
@@ -123,6 +151,7 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
     const speed = Math.max(.5, .98 ** g.sunk.length * .9 ** g.sweeps);
     g.lapMs = Math.round(g.settings.lap * 1000 * speed);
     g.move++;
+    g.pending = '';
     g.phase = 'turn';
     g.deadline = now + g.lapMs;
   }
@@ -144,18 +173,27 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
     letter = String(letter ?? '').toUpperCase();
     if (letter.length !== 1 || !LETTERS.includes(letter)) return 'bad-letter';
     if (g.sunk.includes(letter)) return 'sunk';
+    const typed = g.settings.mode === 'type';
     word = clean(word, 40);
-    if (g.settings.mode === 'type') {
+    if (typed) {
       if (word.length < 2 || word[0].toUpperCase() !== letter) return 'bad-word';
       if (g.words.includes(word.toLowerCase())) return 'repeat';
       g.words.push(word.toLowerCase());
-    } else word = '';
+    }
+    unsink();                                  // tapping another letter changes your mind
     g.sunk += letter;
+    g.pending = letter;
+    tell('sink', { id, letter, word: typed ? word : '' });
+    return typed ? done(id, move, now, word) : 'ok';   // a typed word is already a finished answer
+  }
+
+  // The player says they have answered: score it and pass the turn on.
+  function done(id, move, now, word = '') {
+    const p = current(), letter = g.pending;
+    if (g.phase !== 'turn' || p?.id !== id || move !== g.move || !letter) return 'not-now';
     p.score++;
-    const pearl = PEARLS.includes(letter) && p.pearls < MAX_PEARLS;
-    if (pearl) p.pearls++;
-    g.last = { id, letter, word, pearl, open: true };
-    tell('sink', { id, letter, word, pearl });
+    g.pending = '';
+    g.last = { id, letter, word, open: true };
     if (g.sunk.length === LETTERS.length) {
       g.sweeps++;
       for (const q of alive()) q.rings = Math.min(g.settings.rings, q.rings + 1);
@@ -164,17 +202,6 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
       tell('sweep', { id });
       return 'ok';
     }
-    advance();
-    startLap(now);
-    return 'ok';
-  }
-
-  function pass(id, move, now) {
-    const p = current();
-    if (g.phase !== 'turn' || p?.id !== id || move !== g.move || p.pearls < 1) return 'not-now';
-    p.pearls--;
-    g.last = null;
-    tell('pass', { id });
     advance();
     startLap(now);
     return 'ok';
@@ -216,37 +243,30 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
     const p = g.last && get(g.last.id);
     g.vote = null;
     if (tossed && p) {
-      const { letter, word, pearl } = g.last;
+      const { letter, word } = g.last;
       g.sunk = g.sunk.replace(letter, '');
       g.words = g.words.filter(w => w !== word.toLowerCase());
       p.score--;
-      if (pearl) p.pearls = Math.max(0, p.pearls - 1);
       p.rings--;
       tell('tossed', { id: p.id, letter });
       if (finished()) return end(now);
     } else tell('kept', { id: p?.id ?? 0 });
     g.last = null;
-    if (!(current()?.rings > 0 && current().online)) { advance(); return startLap(now); }
+    if (!(current()?.rings > 0 && current().online)) { unsink(); advance(); return startLap(now); }
     // Resume the same lap, so questioning a word never buys a fresh clock.
     g.phase = 'turn';
     g.deadline = now + Math.min(g.lapMs, left + 1500);
   }
 
-  function skipCategory(now) {
-    if (g.phase !== 'turn' && g.phase !== 'ready') return 'not-now';
-    tell('skip', {});
-    newRound(now);
-    return 'ok';
-  }
-
   // Returns true when something changed and everyone needs the new state.
   function tick(now) {
     if (!g.deadline || now < g.deadline) return false;
-    if (g.phase === 'ready') startLap(now);
+    if (g.phase === 'draw') { if (!g.category) choose(current().id, 0); startLap(now); }
     else if (g.phase === 'turn') {
       const p = current();
       p.rings--;
       g.last = null;
+      unsink();
       g.phase = 'caught';
       g.deadline = now + T.caught;
       tell('caught', { id: p.id, out: p.rings < 1 });
@@ -271,7 +291,7 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
   }
 
   return {
-    state: g, addPlayer, removePlayer, setOnline, start, tap, pass, challenge, vote, skipCategory, tick, toLobby, view,
+    state: g, addPlayer, removePlayer, setOnline, start, choose, begin, tap, done, challenge, vote, tick, toLobby, view,
     configure(s) { if (g.phase === 'lobby' || g.phase === 'over') g.settings = cleanSettings(s); },
   };
 }

@@ -2,7 +2,7 @@
 // sunk, how far round the shark is, and whose colour the rope should wear.
 import * as THREE from 'three';
 import { letterGeometry } from './letters3d.js';
-import { LETTERS, PEARLS } from './game.js';
+import { LETTERS } from './game.js';
 
 const FOAM = ['#f0443e', '#f07800', '#d6317f', '#7446d8', '#0f7fd0'];
 const GAP = 2.56, REACH = 2.45, FLOATS = 64;
@@ -138,8 +138,6 @@ export function createScene(canvas, { onTap, calm = false }) {
   const padGeo = hexagon();
   const padMats = FOAM.map(color => new THREE.MeshStandardMaterial({ color, roughness: .62 }));
   const noodle = new THREE.MeshStandardMaterial({ color: '#fffaf0', roughness: .5, emissive: '#fffaf0', emissiveIntensity: .12 });
-  const pearlMat = new THREE.MeshStandardMaterial({ color: '#ffcf2e', roughness: .15, metalness: .15, emissive: '#ffb300', emissiveIntensity: .35 });
-  const pearlGeo = new THREE.SphereGeometry(.2, 16, 12);
   const ringGeo = new THREE.RingGeometry(.97, 1.08, 40).rotateX(-PI / 2);
   const hitGeo = new THREE.CylinderGeometry(1, 1, .5, 14), hitMat = new THREE.MeshBasicMaterial({ visible: false });
   const pads = [...LETTERS].map((ch, i) => {
@@ -151,9 +149,6 @@ export function createScene(canvas, { onTap, calm = false }) {
     glyph.castShadow = glyph.receiveShadow = true;
     const hit = new THREE.Mesh(hitGeo, hitMat); hit.position.y = .3; hit.userData.i = i;
     g.add(pad, glyph, hit);
-    if (PEARLS.includes(ch)) {
-      const p = new THREE.Mesh(pearlGeo, pearlMat); p.position.set(.84, .4, .4); p.castShadow = true; g.add(p);
-    }
     const foam = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .55, depthWrite: false }));
     foam.position.y = .04;
     scene.add(g, foam);

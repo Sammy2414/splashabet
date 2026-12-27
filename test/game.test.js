@@ -8,10 +8,14 @@ function setup(names, settings = {}, opts = {}) {
   const ps = names.map(n => g.addPlayer(n));
   let now = 1000;
   g.start(now);
-  now += 5000; g.tick(now);
-  return { g, ps, s: g.state, get now() { return now; }, wait(ms) { now += ms; g.tick(now); },
+  const t = { g, ps, s: g.state, get now() { return now; }, wait(ms) { now += ms; g.tick(now); },
     cur: () => g.state.players[g.state.turn],
-    tap(l, w) { return g.tap(this.cur().id, l, w, g.state.move, now); } };
+    open() { g.choose(this.cur().id, 0); return g.begin(this.cur().id, now); },
+    pick(l, w) { return g.tap(this.cur().id, l, w, g.state.move, now); },
+    done() { return g.done(this.cur().id, g.state.move, now); },
+    tap(l, w) { const r = this.pick(l, w); if (r === 'ok' && g.state.settings.mode === 'say') this.done(); return r; } };
+  t.open();
+  return t;
 }
 
 test('tapping sinks the letter, scores, and passes the turn', () => {
@@ -50,22 +54,54 @@ test('losing a ring with some left starts a new round with every letter back', (
   const t = setup(['Ana', 'Ben', 'Cy'], { rings: 3, lap: 6 });
   t.tap('A');
   t.wait(6001); t.wait(4000);
-  assert.equal(t.s.phase, 'ready');
+  assert.equal(t.s.phase, 'draw');
   assert.equal(t.s.round, 2);
   assert.equal(t.s.sunk, '');
 });
 
-test('pearls: hard letters give one, a pass spends one', () => {
-  const t = setup(['Ana', 'Ben']);
+test('the drawer is offered two categories, picks one, then starts', () => {
+  const g = createGame(); const a = g.addPlayer('Ana'), b = g.addPlayer('Ben');
+  g.start(0);
+  assert.equal(g.state.phase, 'draw');
+  assert.equal(g.state.options.length, 2);
+  assert.notEqual(g.state.options[0][0], g.state.options[1][0]);
+  assert.equal(g.begin(a.id, 0), 'not-now');
+  assert.equal(g.choose(b.id, 0), 'not-now');
+  assert.equal(g.choose(a.id, 2), 'not-now');
+  assert.equal(g.choose(a.id, 1), 'ok');
+  assert.equal(g.state.category, g.state.options[1][0]);
+  assert.equal(g.choose(a.id, 0), 'not-now');
+  assert.equal(g.begin(b.id, 0), 'not-now');
+  assert.equal(g.begin(a.id, 0), 'ok');
+  assert.equal(g.state.players[g.state.turn], a);
+  g.setOnline(a.id, false, 0);
+  assert.equal(g.state.players[g.state.turn], b);
+});
+
+test('a sleepy or missing drawer never stalls an online room', () => {
+  const g = createGame(); const a = g.addPlayer('Ana'); g.addPlayer('Ben');
+  g.start(0); g.setOnline(a.id, false, 0);
+  assert.notEqual(g.state.players[g.state.turn], a);
+  g.tick(45001);
+  assert.equal(g.state.phase, 'turn');
+  assert.ok(g.state.category);
+});
+
+test('a turn lasts until the timer is tapped, and the letter can be changed', () => {
+  const t = setup(['Ana', 'Ben'], { lap: 6 });
   const a = t.cur();
-  t.tap('K');
-  assert.equal(a.pearls, 2);
-  const b = t.cur();
-  assert.equal(t.g.pass(b.id, t.s.move, t.now), 'ok');
-  assert.equal(b.pearls, 0);
+  assert.equal(t.done(), 'not-now');
+  t.pick('A');
   assert.equal(t.cur(), a);
-  t.tap('A');
-  assert.equal(t.g.pass(b.id, t.s.move, t.now), 'not-now');
+  t.pick('B');
+  assert.equal(t.s.sunk, 'B');
+  assert.equal(t.done(), 'ok');
+  assert.equal(a.score, 1);
+  assert.notEqual(t.cur(), a);
+  t.pick('C');
+  t.wait(6001);
+  assert.equal(t.s.phase, 'caught');
+  assert.equal(t.s.sunk, 'B');
 });
 
 test('typed mode checks the first letter and repeats', () => {
@@ -90,7 +126,7 @@ test('a challenge that passes refloats the letter and costs a ring', () => {
   t.g.vote(c.id, false, t.now);
   assert.equal(t.s.phase, 'turn');
   assert.equal(t.s.sunk, '');
-  assert.deepEqual([a.rings, a.score, a.pearls], [2, 0, 1]);
+  assert.deepEqual([a.rings, a.score], [2, 0]);
 });
 
 test('ties and silence keep the word, and the lap resumes instead of restarting', () => {
@@ -117,7 +153,7 @@ test('sinking every letter is a clean sweep: a ring back and a faster shark', ()
   for (const l of LETTERS) assert.equal(t.tap(l), 'ok');
   assert.equal(t.s.phase, 'sweep');
   assert.equal(t.s.players[0].rings, 3);
-  t.wait(4000); t.wait(5000);
+  t.wait(4000); t.open();
   assert.equal(t.s.lapMs, 9000);
 });
 

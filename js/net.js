@@ -1,7 +1,7 @@
 // Rooms. The host's browser runs the game; everyone else connects to it.
 import { PEER_OPTIONS } from './config.js';
 
-const PREFIX = 'splashabet-v2-';
+const PREFIX = 'splashabet-v3-';
 const ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ';     // no vowels, so codes never spell anything
 const QUIET = 12000, BEAT = 3000;
 

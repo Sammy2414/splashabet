@@ -6,7 +6,7 @@
 [hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--sea);color:var(--ink);font:700 16px/1.45 Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
-h1,h2,#category,#code,#secs,#banner strong{font-family:"Titan One","Arial Rounded MT Bold","Trebuchet MS",sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h1,h2,#category,#code,#banner strong,.chosen strong,.pick strong{font-family:"Titan One","Arial Rounded MT Bold","Trebuchet MS",sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
 p,ol,ul{margin:0}ol{padding:0;list-style:none}
 #lagoon{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:0}
 
@@ -36,11 +36,8 @@ h1{font-size:clamp(46px,13.5vw,104px);color:#fff;-webkit-text-stroke:clamp(9px,1
 #card{background:var(--cream);border-radius:20px;padding:9px 18px 12px;box-shadow:0 5px 0 #0b3a4640;margin-inline:0;min-height:72px;display:flex;flex-direction:column;justify-content:center}
 #pack{font-size:14px;font-weight:800;color:#3b5c65}
 #category{font-size:clamp(23px,5.6vw,38px)}
-#turnline{display:flex;justify-content:center;align-items:center;gap:10px;margin:-5px auto 0;width:max-content;max-width:100%;padding:6px 8px 6px 18px;border-radius:0 0 18px 18px;background:var(--who);color:#fff;font-size:18px;font-weight:900}
+#turnline{display:flex;justify-content:center;align-items:center;gap:10px;margin:-5px auto 0;width:max-content;max-width:100%;padding:6px 18px;border-radius:0 0 18px 18px;background:var(--who);color:#fff;font-size:18px;font-weight:900}
 #who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#secs{min-width:44px;padding:4px 8px;border-radius:12px;background:#fff;color:var(--ink);font-size:21px;font-variant-numeric:tabular-nums}
-#secs:empty{display:none}
-#secs.hot{background:#ffd23e}
 #wordform{display:flex;gap:8px;max-width:420px;margin:8px auto 0;pointer-events:auto}
 #wordform input{border-color:var(--who)}#wordform button{flex:none;background:var(--who);color:#fff}
 #wordform.bad{animation:shake .3s}
@@ -49,11 +46,12 @@ h1{font-size:clamp(46px,13.5vw,104px);color:#fff;-webkit-text-stroke:clamp(9px,1
 @media(max-width:979px){#hud{padding-top:54px}}
 
 #mid{position:fixed;width:0;height:0}
-#challenge{position:absolute;transform:translate(-50%,-50%);width:clamp(118px,calc(var(--u)*6.8),190px);height:clamp(56px,calc(var(--u)*3.7),96px);padding:4px 12px;border-radius:50%/46%;background:#ffd23e;box-shadow:0 5px 0 #a37b00;line-height:1.2}
-#challenge:active{transform:translate(-50%,calc(-50% + 3px));box-shadow:0 2px 0 #a37b00}
-#challenge:disabled{opacity:1;background:#f3dfae;box-shadow:0 3px 0 #b99a5c;color:#5d5236}
-#challenge b{display:block;font:400 clamp(17px,calc(var(--u)*1),24px)/1.1 "Titan One","Trebuchet MS",sans-serif}
-#challenge span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+#timer{position:absolute;transform:translate(-50%,-50%);width:clamp(118px,calc(var(--u)*6.8),190px);height:clamp(56px,calc(var(--u)*3.7),96px);padding:4px 12px;border-radius:50%/46%;background:#ffd23e;box-shadow:0 5px 0 #a37b00;line-height:1.2}
+#timer:active{transform:translate(-50%,calc(-50% + 3px));box-shadow:0 2px 0 #a37b00}
+#timer:disabled{opacity:1;background:#f3dfae;box-shadow:0 3px 0 #b99a5c;color:#5d5236}
+#timer b{display:block;font:400 clamp(26px,calc(var(--u)*1.7),42px)/1 "Titan One","Trebuchet MS",sans-serif}
+#timer b.hot{color:#b3150f}
+#timer span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 #banner{position:fixed;inset:0;display:grid;place-items:center;padding:20px;pointer-events:none}
 #banner>div{max-width:min(620px,100%);padding:26px 34px 28px;border-radius:28px;background:var(--cream);text-align:center;box-shadow:0 10px 0 #0b3a4655;animation:pop .35s cubic-bezier(.3,1.6,.5,1) both}
 #banner strong{display:block;font-size:clamp(34px,8.5vw,62px);margin:4px 0 10px}
@@ -79,7 +77,6 @@ h1{font-size:clamp(46px,13.5vw,104px);color:#fff;-webkit-text-stroke:clamp(9px,1
 #swimmers b{display:block;color:var(--c);max-width:9.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #swimmers span{display:flex;align-items:center;gap:1px;color:var(--c);font-size:14px;min-height:19px}
 #swimmers svg{width:16px;height:16px}
-#pass svg{width:18px;height:18px;vertical-align:-3px}
 #overline:empty,#votecount:empty,#suretext:empty{display:none}
 #swimmers em{font-style:normal;color:var(--ink)}
 
@@ -109,6 +106,30 @@ h1{font-size:clamp(46px,13.5vw,104px);color:#fff;-webkit-text-stroke:clamp(9px,1
 #begin{width:100%;min-height:56px;font-size:20px}
 #waiting:not(:empty){padding-top:8px;text-align:center}
 
+#hud.blank{visibility:hidden}
+#draw{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:70px 16px 110px;background:#05313d73;text-align:center;pointer-events:none}
+#draw>*{pointer-events:auto}
+#draw h2{font-size:clamp(28px,7vw,42px);color:#fff}
+#draw .go{min-width:200px;min-height:58px;font-size:21px}
+.deck{position:relative;width:150px;height:200px;padding:0;background:none;box-shadow:none}
+.deck i,.back{position:absolute;inset:0;border-radius:20px;border:6px solid var(--cream);background:repeating-radial-gradient(circle at 50% 118%,#12a7b8 0 13px,#0a8ea6 13px 26px);box-shadow:0 5px 0 #0b3a4655}
+.deck i:nth-child(1){transform:rotate(-7deg)}.deck i:nth-child(2){transform:rotate(4deg)}
+.deck i:nth-child(3){display:grid;place-items:center;font:400 30px "Titan One","Trebuchet MS",sans-serif;color:#fff}
+.deck.busy i:nth-child(3){animation:shuffle 1.1s ease-in-out infinite}
+.cards{display:flex;gap:14px;justify-content:center;width:100%;perspective:900px}
+.pick{position:relative;flex:0 1 220px;height:230px;padding:0;background:none;box-shadow:none;transform-style:preserve-3d;animation:deal .75s .1s cubic-bezier(.3,.9,.4,1) both}
+.pick:nth-child(2){animation-delay:.28s}.pick:active{transform:none;box-shadow:none}
+.pick span{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.back{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:14px;border-radius:20px;background:var(--cream);box-shadow:0 6px 0 #0b3a4655}
+.pick:hover .face{background:#ffd23e}
+.pick strong{font-size:clamp(18px,5vw,27px);overflow-wrap:break-word;hyphens:auto}
+@media(max-height:520px){#draw{padding-block:12px 80px;gap:10px}.pick{height:180px}.deck{width:120px;height:160px}}
+#draw small{font-size:14px;color:#3b5c65}
+.chosen{max-width:min(560px,100%);padding:26px 30px;border-radius:28px;background:var(--cream);box-shadow:0 8px 0 #0b3a4655;animation:pop .35s cubic-bezier(.3,1.6,.5,1) both}
+.chosen strong{display:block;margin-top:6px;font-size:clamp(34px,8.5vw,60px)}
+@keyframes deal{from{transform:translateY(70vh) rotateY(180deg) rotate(20deg)}55%{transform:translateY(0) rotateY(180deg)}to{transform:none}}
+@keyframes shuffle{50%{transform:translateX(38px) rotate(9deg)}}
 #over,#vote{position:fixed;inset:0;display:grid;place-items:center;overflow-y:auto;padding:20px;background:#05313d73}
 #over>div,#vote>div{width:min(480px,100%);padding:24px;border-radius:28px;background:var(--cream);box-shadow:0 10px 0 #0b3a4655;animation:pop .35s cubic-bezier(.3,1.6,.5,1) both}
 #winner{font-size:clamp(38px,11vw,58px);color:var(--who);overflow-wrap:anywhere}

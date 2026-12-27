@@ -45,7 +45,7 @@ const setHash = h => { if (!PREVIEW) history.replaceState(null, '', location.pat
 function show(screen) {
   document.body.dataset.screen = screen;
   for (const e of document.querySelectorAll('[data-on]')) e.hidden = !e.dataset.on.split(' ').includes(screen);
-  if (screen !== 'game') { $('banner').hidden = $('over').hidden = $('vote').hidden = true; bannerKey = ''; }
+  if (screen !== 'game') { $('banner').hidden = $('draw').hidden = $('over').hidden = $('vote').hidden = true; bannerKey = ''; }
   measure();
 }
 
@@ -71,7 +71,9 @@ function perform(id, m) {
   const now = Date.now();
   switch (m.t) {
     case 'tap': return game.tap(id, m.letter, m.word, m.move, now);
-    case 'pass': return game.pass(id, m.move, now);
+    case 'choose': return game.choose(id, m.i);
+    case 'begin': return game.begin(id, now);
+    case 'done': return game.done(id, m.move, now);
     case 'challenge': return game.challenge(id, now);
     case 'vote': return game.vote(id, m.keep === true, now);
   }
@@ -110,7 +112,9 @@ function apply(next) {
   scene?.setSunk(next.sunk);
   renderKeys();
   if (next.news && next.news.n !== seenNews) { seenNews = next.news.n; report(next.news); }
-  if (next.phase === 'ready' && (was?.phase !== 'ready' || was.round !== next.round)) { say(''); play('round'); }
+  if (next.phase === 'draw' && was?.round !== next.round) { say(''); dealt = false; }
+  if (next.phase === 'draw' && next.category && !was?.category) play('round');
+  if (next.phase === 'turn' && was?.phase === 'turn' && next.move !== was.move) play('pass');
   if (next.phase === 'turn' && next.move !== shownMove) {
     shownMove = next.move;
     $('word').value = '';
@@ -124,13 +128,11 @@ function apply(next) {
 function report(n) {
   const p = playerById(n.id), name = p ? (p.id === me && !local() ? 'You' : p.name) : 'Someone';
   switch (n.type) {
-    case 'sink': say(`${name}: ${n.word || n.letter}${n.pearl ? ' +1 pearl' : ''}`); play('splash'); if (n.pearl) play('pearl'); break;
-    case 'pass': say(`${name} passed`); play('pass'); break;
+    case 'sink': say(`${name}: ${n.word || n.letter}`); play('splash'); break;
     case 'caught': say(''); scene?.chomp(); play('gulp'); if (local() || n.id === me) navigator.vibrate?.([90, 60, 200]); break;
     case 'sweep': say(''); play('win'); break;
     case 'tossed': say(`${n.letter} is back. ${name}: −1 ring`); play('no'); break;
     case 'kept': say('It counts'); break;
-    case 'skip': say(''); break;
     case 'vote': play('vote'); break;
     case 'over': play('win'); scene?.party(); break;
   }
@@ -149,6 +151,7 @@ function renderGame() {
   $('category').textContent = v.category;
   const mine = cur && (cur.id === me && !local());
   $('who').textContent = solo ? `${v.players[0].score} sunk` : mine ? 'Your turn' : cur ? `${cur.name}'s turn` : '';
+  $('hud').classList.toggle('blank', v.phase === 'draw');
   $('turnline').hidden = v.phase === 'over';
   const typing = v.settings.mode === 'type' && myTurn();
   $('wordform').hidden = !typing;
@@ -157,8 +160,8 @@ function renderGame() {
   $('swimmers').replaceChildren(...v.players.map(p => {
     const li = el('li', { style: `--c:${COLORS[p.color]}`, className: [p.id === v.turn && 'now', p.rings < 1 && 'out', !p.online && 'off'].filter(Boolean).join(' ') },
       el('b', {}, p.name + (p.id === me && !local() ? ' (you)' : '')),
-      el('span', {}, ...(p.rings > 0 ? rings(p) : [el('em', {}, 'Out')]), ...Array.from({ length: p.pearls }, () => icon('pearl')), ...(p.online ? [] : [el('em', {}, ' away')])));
-    li.setAttribute('aria-label', `${p.name}: ${p.rings} rings, ${p.pearls} pearls`);
+      el('span', {}, ...(p.rings > 0 ? rings(p) : [el('em', {}, 'Out')]), ...(p.online ? [] : [el('em', {}, ' away')])));
+    li.setAttribute('aria-label', `${p.name}: ${p.rings} rings`);
     return li;
   }));
   const now = $('swimmers').querySelector('.now');
@@ -166,24 +169,47 @@ function renderGame() {
 
   const last = v.last && playerById(v.last.id);
   const ask = v.phase === 'turn' && v.last?.open && last && !solo && (local() || v.last.id !== me);
-  $('challenge').hidden = solo || v.phase === 'over';
-  $('challenge').disabled = !ask;
-  $('asked').textContent = ask ? `${last.name}'s ${v.last.word || v.last.letter}` : '';
-  const canPass = myTurn() && !solo && cur?.pearls > 0;
-  $('pass').hidden = !canPass;
-  $('pass').replaceChildren('Pass ', icon('pearl'));
-  $('pass').setAttribute('aria-label', 'Pass, costs 1 pearl');
-  $('skip').hidden = kind === 'guest' || !['turn', 'ready'].includes(v.phase);
+  $('challenge').hidden = !ask;
+  if (ask) $('challenge').textContent = `Challenge ${last.name}'s ${v.last.word || v.last.letter}`;
+  // The timer sits in the middle. It ends your turn once a letter is down.
+  const ready = myTurn() && !!v.pending;
+  $('timer').hidden = !['turn', 'vote'].includes(v.phase);
+  $('timer').disabled = !ready;
+  $('hint').textContent = ready ? 'Done' : typing ? '' : myTurn() ? 'Pick a letter' : cur?.name ?? '';
 
+  renderDraw();
   renderBanner();
   renderVote();
   renderOver();
   measure();
 }
 
+// Drawing a category: tap the deck, two cards flip over, pick one, announce it.
+let dealt = false, drawKey = '';
+function renderDraw() {
+  const v = view, box = $('draw'), on = v.phase === 'draw';
+  box.hidden = !on;
+  if (!on) { drawKey = ''; return; }
+  const p = playerById(v.turn), mine = local() || v.turn === me, solo = v.players.length === 1;
+  const key = [v.round, v.turn, v.category, dealt].join();
+  if (key === drawKey) return;
+  drawKey = key;
+  const name = solo ? '' : mine && !local() ? 'You' : p?.name;
+  const title = t => el('h2', {}, t);
+  if (v.category) box.replaceChildren(
+    el('div', { className: 'chosen' }, el('small', {}, v.pack), el('strong', {}, v.category)),
+    mine ? el('button', { id: 'go', className: 'go', onclick: () => act({ t: 'begin' }) }, 'Start') : title(`${name} starts`));
+  else if (!mine) box.replaceChildren(title(`${name} is choosing`), el('div', { className: 'deck busy' }, el('i'), el('i'), el('i')));
+  else if (!dealt) box.replaceChildren(
+    title(name ? `${name} ${name === 'You' ? 'draw' : 'draws'}` : 'Draw'),
+    el('button', { id: 'deck', className: 'deck', onclick() { dealt = true; play('deal'); renderDraw(); } }, el('i'), el('i'), el('i', {}, 'Draw')));
+  else box.replaceChildren(title('Pick one'), el('div', { className: 'cards' }, ...v.options.map(([c, pack], i) =>
+    el('button', { className: 'pick', onclick: () => act({ t: 'choose', i }) }, el('span', { className: 'back' }), el('span', { className: 'face' }, el('small', {}, pack), el('strong', {}, c))))));
+}
+
 function renderBanner() {
   const v = view, key = v.phase + v.round, b = $('banner');
-  const on = ['ready', 'caught', 'sweep'].includes(v.phase);
+  const on = ['caught', 'sweep'].includes(v.phase);
   b.hidden = !on;
   if (!on) { bannerKey = ''; return; }
   if (key === bannerKey) return;
@@ -191,9 +217,7 @@ function renderBanner() {
   const p = playerById(v.turn), solo = v.players.length === 1, you = p?.id === me && !local();
   b.className = v.phase === 'caught' ? 'bad' : v.phase === 'sweep' ? 'good' : '';
   const box = el('div');
-  if (v.phase === 'ready') {
-    box.append(el('strong', {}, v.category), solo ? '' : you ? 'You start' : `${p?.name} starts`, el('i', { style: `animation-duration:${v.left}ms` }));
-  } else if (v.phase === 'caught') {
+  if (v.phase === 'caught') {
     const left = p?.rings ?? 0;
     box.append(el('strong', {}, 'Gulp!'), left ? `${solo || you ? '' : p?.name + ': '}${left} ${left === 1 ? 'ring' : 'rings'} left` : solo ? 'No rings left' : you ? "You're out" : `${p?.name} is out`);
   } else box.append(el('strong', {}, 'Clean sweep!'), '+1 ring each. Faster shark.');
@@ -451,8 +475,7 @@ $('leave').onclick = async () => {
 };
 $('help').onclick = () => $('howto').showModal();
 $('challenge').onclick = () => act({ t: 'challenge' });
-$('pass').onclick = () => act({ t: 'pass', move: view.move });
-$('skip').onclick = () => { if (game?.skipCategory(Date.now()) === 'ok') publish(); };
+$('timer').onclick = finish;
 $('keep').onclick = () => act({ t: 'vote', keep: true });
 $('toss').onclick = () => act({ t: 'vote', keep: false });
 $('invite').onclick = async () => {
@@ -484,6 +507,7 @@ function tapped(letter) {
   if (view.settings.mode === 'type') { const w = $('word'); w.value = letter; w.focus(); scene?.arm(letter); return; }
   act({ t: 'tap', letter, move: view.move });
 }
+function finish() { if (myTurn() && view.pending) act({ t: 'done', move: view.move }); }
 $('wordform').addEventListener('submit', e => {
   e.preventDefault();
   const word = $('word').value.trim(), letter = word[0]?.toUpperCase() ?? '';
@@ -496,6 +520,7 @@ $('wordform').addEventListener('submit', e => {
 $('word').addEventListener('input', e => scene?.arm(e.target.value.trim()[0]?.toUpperCase()));
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.matches?.('input,textarea') || document.querySelector('dialog[open]')) return;
+  if (e.key === 'Enter' && !e.target.closest?.('button')) return finish();
   const k = e.key.toUpperCase();
   if (k.length !== 1 || !LETTERS.includes(k)) return;
   if (view?.settings.mode === 'type' && myTurn()) return $('word').focus();
@@ -526,7 +551,6 @@ function clock(t) {
   let f = 0, left = 0;
   if (v.phase === 'turn') left = timeLeft();
   else if (v.phase === 'vote') left = v.vote?.left ?? 0;
-  else if (v.phase === 'ready') left = v.settings.lap * 1000;
   if (v.phase === 'turn' || v.phase === 'vote') f = Math.min(1, 1 - left / v.lapMs);
   if (v.phase === 'caught') f = .999;
   const n = Math.ceil(left / 1000), text = v.phase === 'over' || v.phase === 'sweep' ? '' : String(n);

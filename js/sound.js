@@ -29,12 +29,12 @@ function hiss(from, to, dur, vol, at = 0) {
 }
 const SOUNDS = {
   splash() { tone('sine', 420, 110, .16, .5); hiss(2400, 380, .42, .55); },
-  pearl() { tone('sine', 1320, 1330, .3, .22, .08); tone('sine', 1980, 1990, .4, .16, .16); },
   turn() { tone('triangle', 520, 520, .12, .3); tone('triangle', 780, 780, .2, .3, .1); },
   tick() { tone('square', 900, 700, .05, .09); },
   no() { tone('sawtooth', 190, 130, .2, .16); },
   gulp() { hiss(500, 1600, .3, .5); tone('sine', 300, 55, .5, .8, .22); hiss(1800, 200, .7, .6, .3); },
   pass() { tone('sine', 500, 900, .18, .25); },
+  deal() { hiss(3000, 900, .12, .4); hiss(3000, 900, .12, .4, .16); tone('sine', 700, 1100, .12, .2, .45); },
   round() { tone('triangle', 390, 390, .14, .25); tone('triangle', 585, 585, .14, .25, .13); tone('triangle', 490, 490, .22, .25, .26); },
   vote() { tone('triangle', 660, 640, .16, .3); tone('triangle', 520, 500, .22, .3, .15); },
   win() { [440, 554, 659, 831, 1109].forEach((f, i) => tone('triangle', f, f, .32, .3, i * .12)); hiss(900, 3000, .8, .2, .5); },

@@ -2,16 +2,16 @@
 
 A free word game for you and your friends, played in a sunny 3D lagoon.
 
-A category appears. On your turn, name something that fits and tap its first
-letter: the foam letter sinks with a splash, and it's gone for the round. The
-shark is the clock. If it finishes a lap before you tap, you lose a ring. The
-last swimmer with a ring wins.
+One player draws two categories, picks one and starts the round. On your turn,
+tap a letter, name something that starts with it, then tap the timer to pass
+the turn on. If the shark finishes a lap first, you lose a ring. The last
+swimmer with a ring wins.
 
 - **Online rooms** for 2 to 10 players: share a link or a five-letter code. No accounts.
 - **One device**: pass a phone around, or swim solo for a best score.
 - **18 category packs** with 427 categories, plus your own.
 - **Spoken or typed answers.** Spoken suits a voice call; typed suits a group chat.
-- **Pearls** on harder letters (I J K N O) buy a pass. The **Challenge** button in the middle puts a word to a vote.
+- The **Challenge** button puts a word to a vote.
 
 ## Put it online for free
 
