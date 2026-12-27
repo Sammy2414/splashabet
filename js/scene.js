@@ -5,7 +5,7 @@ import { letterGeometry } from './letters3d.js';
 import { LETTERS, PEARLS } from './game.js';
 
 const FOAM = ['#f0443e', '#f07800', '#d6317f', '#7446d8', '#0f7fd0'];
-const GAP = 2.56, REACH = 2.75, FLOATS = 64;
+const GAP = 2.56, REACH = 2.45, FLOATS = 64;
 const { sin, cos, PI, hypot, min, max, random } = Math;
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (a, b, dt, k) => lerp(b, a, Math.exp(-k * dt));
@@ -52,50 +52,22 @@ const waterShader = {
     }`,
 };
 
-// Our own shark: a round, spotty glutton who wears a bib. Swims towards +x.
+// Only the fin shows; the rest is left to the imagination. Swims towards +x.
 function makeShark() {
-  const mat = (color, roughness = .6) => new THREE.MeshStandardMaterial({ color, roughness });
-  const skin = mat('#4a4fb5'), spot = mat('#7f86e0'), belly = mat('#fff0dc'), dark = mat('#1b1536', .25),
-    white = mat('#ffffff', .3), bib = mat('#ff6b57', .8), gum = mat('#8c2348');
-  // Leaned back like the letters, so its side and fin show from above.
-  const root = new THREE.Group(), turn = new THREE.Group(), g = new THREE.Group();
-  root.add(turn); turn.add(g); root.rotation.x = -.75; g.rotation.z = .1;
-  const mesh = (geo, m, x = 0, y = 0, z = 0, parent = g) => {
-    const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o;
-  };
-  const ball = new THREE.SphereGeometry(1, 28, 20);
-  mesh(ball, skin).scale.set(1.35, .92, 1.04);
-  mesh(ball, belly, .14, -.17, 0).scale.set(1.27, .8, .98);
-  const fin = (pts, w) => {
-    const f = new THREE.Shape(); f.moveTo(...pts[0]);
-    for (let i = 1; i < pts.length; i += 2) f.quadraticCurveTo(...pts[i], ...pts[i + 1]);
-    return new THREE.ExtrudeGeometry(f, { depth: w, bevelSize: .09, bevelThickness: .09, bevelSegments: 4, curveSegments: 10 }).translate(0, 0, -w / 2);
-  };
-  mesh(fin([[.55, -.1], [.3, .75], [-.45, 1.1], [-.35, .5], [-.6, -.1]], .12), skin, -.1, .8, 0);
-  for (const [x, y, z, k] of [[-.35, .74, .5, .17], [-.72, .66, .3, .12], [-.45, .74, -.48, .14], [-.85, .56, -.3, .1], [.05, .8, -.42, .09]])
-    mesh(ball, spot, x, y, z).scale.set(k, k * .45, k);
-  for (const e of [1, -1]) {
-    const f = mesh(fin([[.3, 0], [.25, .5], [-.1, .72], [-.35, .6], [-.3, 0]], .08), skin, .1, -.15, e * .92);
-    f.rotation.x = e * 1.75;
-    mesh(ball, white, .86, .56, e * .42).scale.setScalar(.27);
-    mesh(ball, dark, 1.03, .64, e * .43).scale.setScalar(.16);
-    mesh(ball, white, 1.12, .75, e * .39).scale.setScalar(.05);
-  }
-  // A wide grin wrapped round the snout, with uneven teeth.
-  const on = (a, y, k) => { const c = Math.sqrt(1 - (y / .92) ** 2) * k; return [cos(a) * 1.35 * c, y, sin(a) * 1.04 * c]; };
-  const lips = new THREE.CatmullRomCurve3(Array.from({ length: 13 }, (_, i) => { const a = (i / 6 - 1) * .85; return new THREE.Vector3(...on(a, .1 + .2 * (a / .85) ** 2, 1.02)); }));
-  mesh(new THREE.TubeGeometry(lips, 24, .095, 8), gum);
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 3 - 1) * .68, size = i === 4 ? .17 : .11;
-    const t = mesh(new THREE.ConeGeometry(size * .75, size * 1.9, 5), white, ...on(a, .16 + .2 * (a / .85) ** 2, 1.1));
-    t.rotation.x = PI;
-  }
-  const cloth = mesh(ball, bib, .42, -.32, 0); cloth.scale.set(1.12, .6, .92);
-  for (const e of [1, -1]) mesh(ball, bib, -.2, .1, e * 1.05).scale.set(.24, .13, .15);
-  const tail = new THREE.Group(); tail.position.set(-1.05, .05, 0); g.add(tail);
-  mesh(ball, skin, -.18, 0, 0, tail).scale.set(.62, .4, .38);
-  mesh(fin([[.1, .12], [-.2, .8], [-.95, 1.15], [-.85, .5], [-.55, .05], [-.8, -.35], [-.8, -.85], [-.2, -.55], [.1, -.12]], .1), skin, -.5, 0, 0, tail);
-  Object.assign(root.userData, { tail, turn });
+  const f = new THREE.Shape();
+  f.moveTo(1.05, -.9);
+  f.lineTo(1.05, 0);
+  f.bezierCurveTo(.75, .95, .1, 1.75, -.85, 1.95);
+  f.bezierCurveTo(-.98, 1.97, -1, 1.88, -.93, 1.78);
+  f.bezierCurveTo(-.55, 1.2, -.55, .55, -.8, 0);
+  f.lineTo(-.8, -.9);
+  const geo = new THREE.ExtrudeGeometry(f, { depth: .1, bevelSize: .1, bevelThickness: .13, bevelSegments: 5, curveSegments: 20 }).translate(0, 0, -.05);
+  const fin = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#46586b', roughness: .45 }));
+  fin.castShadow = true;
+  // Leaned back like the letters, so it reads as a fin from above.
+  const root = new THREE.Group(), turn = new THREE.Group();
+  turn.add(fin); root.add(turn); root.rotation.x = -.55;
+  root.userData.turn = turn;
   return root;
 }
 
@@ -346,7 +318,7 @@ export function createScene(canvas, { onTap, calm = false }) {
   });
 
   // ---- animation ---------------------------------------------------------
-  let time = 0, lap = 0, lapGoal = 0, sweepFrac = 0, tint = new THREE.Color('#ffd23e'), lunge = 0, shake = 0, duck = 0, armed = '';
+  let time = 0, lap = 0, lapGoal = 0, sweepFrac = 0, tint = new THREE.Color('#ffd23e'), lunge = 0, shake = 0, duck = 0, yaw = 0, armed = '';
   const pale = new THREE.Color('#fff'), alarm = new THREE.Color('#ff2f2f'), col = new THREE.Color(), pt = { x: 0, z: 0, a: 0 };
 
   function step(dt) {
@@ -383,7 +355,7 @@ export function createScene(canvas, { onTap, calm = false }) {
       const f = (i + .5) / FLOATS;
       track(f, pt);
       const passed = f < lapGoal;
-      const near = Math.abs(((f - lap) % 1 + 1.5) % 1 - .5) * perimeter < 2;   // hidden by the shark
+      const near = Math.abs(((f - lap) % 1 + 1.5) % 1 - .5) * perimeter < 1.3;   // hidden by the shark
       const flash = danger && !passed && sin(time * 16) > 0;
       tmp.position.set(pt.x, passed ? -.12 : .1 + (calm ? 0 : sin(time * 2 + i * .7) * .04), pt.z);
       tmp.scale.setScalar(near ? 0 : passed ? .6 : i % 4 ? 1 : 1.35);
@@ -396,12 +368,14 @@ export function createScene(canvas, { onTap, calm = false }) {
     track(lap, pt);
     lunge = max(0, lunge - dt * .8);
     const jump = lunge > 0 ? sin(min(1, (1 - lunge) * 1.25) * PI) : 0;
-    shark.position.set(lerp(pt.x, 0, jump * .55), -.16 + (calm ? 0 : sin(time * 3) * .05) + jump * 2.6 - under * 2.2, lerp(pt.z, 0, jump * .55));
-    shark.userData.turn.rotation.set(0, pt.a + jump * .9, jump * .55);
-    shark.scale.setScalar(1.15 + jump * .7);
-    shark.userData.tail.rotation.y = sin(time * (danger ? 16 : 8)) * .45;
+    shark.position.set(lerp(pt.x, 0, jump * .55), (calm ? 0 : sin(time * 3) * .05) - under * 2.4, lerp(pt.z, 0, jump * .55));
+    // Never let the fin go edge-on to the camera, or it would vanish at the sides.
+    const side = Math.asin(max(-1, min(1, sin(pt.a)))) * .55, goal = cos(pt.a) >= 0 ? side : PI - side;
+    yaw += Math.atan2(sin(goal - yaw), cos(goal - yaw)) * (1 - Math.exp(-7 * dt));
+    shark.userData.turn.rotation.y = yaw + (calm ? 0 : sin(time * (danger ? 14 : 6)) * .1);
+    shark.scale.setScalar(1 + jump * .8);
     wake.forEach((m, i) => {
-      track(lap - (i * 1.0 + 1.6) / perimeter, pt);
+      track(lap - (i * 1.0 + .6) / perimeter, pt);
       const k = i / wake.length;
       m.position.x = pt.x; m.position.z = pt.z;
       m.scale.setScalar(.45 + k * .75); m.material.opacity = jump || under ? 0 : (1 - k) * .4;
