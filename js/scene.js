@@ -5,7 +5,7 @@ import { letterGeometry } from './letters3d.js';
 import { LETTERS, PEARLS } from './game.js';
 
 const FOAM = ['#f0443e', '#f07800', '#d6317f', '#7446d8', '#0f7fd0'];
-const GAP = 2.34, REACH = 2.45, FLOATS = 64;
+const GAP = 2.27, REACH = 2.45, FLOATS = 64;
 const { sin, cos, PI, hypot, min, max, random } = Math;
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (a, b, dt, k) => lerp(b, a, Math.exp(-k * dt));
@@ -169,15 +169,9 @@ export function createScene(canvas, { onTap, calm = false }) {
     const foam = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .55, depthWrite: false }));
     foam.position.y = .04;
     scene.add(g, foam);
-    return { g, foam, hit, x: 0, z: 0, y: 0, vy: 0, dip: 0, up: true, delay: 0, wob: random() * 7, tilt: 0, ch };
+    return { g, pad, foam, hit, x: 0, z: 0, y: 0, vy: 0, dip: 0, up: true, delay: 0, wob: random() * 7, tilt: 0, ch };
   });
   const hits = pads.map(p => p.hit);
-
-  // A foam ring threads the letters together and stays whole as they sink.
-  const hoop = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: '#fff1cf', roughness: .7 }));
-  hoop.castShadow = hoop.receiveShadow = true;
-  let hoopFor = null;
-  scene.add(hoop);
 
   // ---- lane rope: the visible clock --------------------------------------
   const rope = new THREE.InstancedMesh(new THREE.SphereGeometry(.17, 12, 8), new THREE.MeshStandardMaterial({ roughness: .45 }), FLOATS);
@@ -290,15 +284,10 @@ export function createScene(canvas, { onTap, calm = false }) {
     const [f, s] = pickShape(w, h);
     half = s.ring.map(r => r + REACH); corner = s.corner + REACH;
     perimeter = around(half, corner);
-    if (hoopFor !== s) {
-      hoopFor = s;
-      const pts = Array.from({ length: 80 }, (_, i) => { const o = track(i / 80, {}, s.ring, s.corner); return new THREE.Vector3(o.x, -.2, o.z); });
-      hoop.geometry.dispose();
-      hoop.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 160, .38, 12, true);
-    }
     // Clockwise from the top.
-    const spots = pads.map((_, i) => { const o = track(.5 - i / pads.length, {}, s.ring, s.corner); return [o.x, o.z]; });
-    spots.forEach(([x, z], i) => { const p = pads[i]; p.tx = x; p.tz = z; if (first) { p.x = x; p.z = z; } });
+    const spots = pads.map((_, i) => { const o = track(.5 - i / pads.length, {}, s.ring, s.corner); return [o.x, o.z, o.a]; });
+    spots.forEach(([x, z, a], i) => { const p = pads[i]; p.pad.rotation.y = a;   // flat sides meet the neighbours
+      p.tx = x; p.tz = z; if (first) { p.x = x; p.z = z; } });
     base.set(0, sin(PITCH) * f.d, cos(PITCH) * f.d);
     camera.position.copy(base); camera.lookAt(0, 0, 0);
     camera.setViewOffset(w, h, 0, Math.round(f.dy), w, h);
