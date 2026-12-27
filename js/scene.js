@@ -5,7 +5,7 @@ import { letterGeometry } from './letters3d.js';
 import { LETTERS, PEARLS } from './game.js';
 
 const FOAM = ['#f0443e', '#f07800', '#d6317f', '#7446d8', '#0f7fd0'];
-const OUTER = 13, R_OUT = 5.35, R_IN = 2.95, MARGIN = 1.6, FLOATS = 64;
+const GAP = 2.34, REACH = 2.45, FLOATS = 64;
 const { sin, cos, PI, hypot, min, max, random } = Math;
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (a, b, dt, k) => lerp(b, a, Math.exp(-k * dt));
@@ -129,7 +129,7 @@ export function createScene(canvas, { onTap, calm = false }) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#0a8ea6');
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 200);
-  const PITCH = 57 * PI / 180;
+  const PITCH = 61 * PI / 180;
 
   scene.add(new THREE.HemisphereLight('#f4fdff', '#3fb0b4', 1.9));
   const sun = new THREE.DirectionalLight('#fff0d0', 2.7);
@@ -192,14 +192,14 @@ export function createScene(canvas, { onTap, calm = false }) {
     return new THREE.ExtrudeGeometry(s, { depth: .08, bevelSize: .08, bevelThickness: .08, bevelSegments: 2 }).rotateX(-PI / 2);
   })(), padMats[1]);
   star.castShadow = true; scene.add(star);
-  // A sandbar in the middle of the rings, low enough to hide no letters.
+  // A sandbar in the middle of the rings, where the Challenge button sits.
   const islet = new THREE.Group();
   const mound = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 12), new THREE.MeshStandardMaterial({ color: '#ffdf9f', roughness: 1 }));
-  mound.scale.set(1.3, .3, 1.15); mound.receiveShadow = true;
+  mound.scale.set(4, .3, 2.1); mound.receiveShadow = true;
   const shell = new THREE.Mesh(star.geometry, padMats[0]);
   shell.position.set(.1, .3, .1); shell.rotation.y = .4; shell.castShadow = true;
   const surf = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .6, depthWrite: false }));
-  surf.position.y = .05; surf.scale.set(1.35, 1, 1.2);
+  surf.position.y = .05; surf.scale.set(4, 1, 2.1);
   islet.add(mound, shell, surf); scene.add(islet);
 
   // ---- splashes ----------------------------------------------------------
@@ -224,17 +224,19 @@ export function createScene(canvas, { onTap, calm = false }) {
   }
 
   // ---- layout and camera -------------------------------------------------
-  const reach = R_OUT + 1.1 + MARGIN;
-  let half = [reach, reach], corner = reach, perimeter = 1, size = [0, 0], inset = { top: 0, bottom: 0 };
-  // Two rings, read clockwise from the top: the outer one first, then the inner.
-  const spots = [...LETTERS].map((_, i) => {
-    const [k, n, r] = i < OUTER ? [i, OUTER, R_OUT] : [i - OUTER, LETTERS.length - OUTER, R_IN];
-    const a = k / n * PI * 2;
-    return [sin(a) * r, -cos(a) * r];
-  });
+  let half = [9, 9], corner = 9, perimeter = 1, size = [0, 0], inset = { top: 0, bottom: 0 };
+  // One circle of letters. Only on a phone held sideways, it stretches into an oval so
+  // the letters stay big enough to tap.
+  const around = (h, c) => 4 * (h[0] + h[1] - 2 * c) + 2 * PI * c;
+  function shape(rz) {
+    const rx = rz + max(0, LETTERS.length * GAP - 2 * PI * rz) / 4;
+    return { ring: [rx, rz], corner: rz };
+  }
+  const SHAPES = [shape(LETTERS.length * GAP / (2 * PI)), shape(3.7)];
   // A rounded rectangle walked by distance, starting at the middle of the front edge.
-  function track(f, out) {
-    const [a, b] = half, sx = a - corner, sz = b - corner, q = corner * PI / 2;
+  function track(f, out, half_ = half, corner_ = corner) {
+    const [a, b] = half_, corner = corner_, perimeter = around(half_, corner);
+    const sx = a - corner, sz = b - corner, q = corner * PI / 2;
     let d = ((f % 1) + 1) % 1 * perimeter;
     const seg = [[sx, 0, b, 1, 0], [q], [2 * sz, a, sz, 0, -1], [q], [2 * sx, sx, -b, -1, 0], [q], [2 * sz, -a, -sz, 0, 1], [q], [sx, -sx, b, 1, 0]];
     for (let i = 0; i < seg.length; i++) {
@@ -248,11 +250,11 @@ export function createScene(canvas, { onTap, calm = false }) {
     }
   }
   const v = new THREE.Vector3();
-  function frame(hw, w, h) {
+  function frame(hw, c, w, h) {
     // Pull back until the rope, and the shark's fin, sit inside the free area.
     const availW = w - 12, availH = max(120, h - inset.top - inset.bottom);
     const pts = [];
-    for (let i = 0; i < 24; i++) for (const y of [0, 1.2]) pts.push([sin(i * PI / 12) * (hw[0] + .6), y, cos(i * PI / 12) * (hw[1] + .6)]);
+    for (let i = 0; i < 32; i++) { const o = track(i / 32, {}, [hw[0] + .5, hw[1] + .5], c + .5); pts.push([o.x, 0, o.z], [o.x, 1.2, o.z]); }
     camera.aspect = w / h; camera.clearViewOffset(); camera.updateProjectionMatrix();
     let lo = 8, hi = 150, box;
     for (let i = 0; i < 22; i++) {
@@ -269,14 +271,21 @@ export function createScene(canvas, { onTap, calm = false }) {
     }
     return { d: hi, dy: (box[2] + box[3]) / 2 - (inset.top + availH / 2) };
   }
+  function pickShape(w, h) {
+    const [round, oval] = SHAPES.map(s => [frame(s.ring.map(r => r + REACH), s.corner + REACH, w, h), s]);
+    return h < 520 && oval[0].d < round[0].d * .85 ? oval : round;
+  }
   let base = new THREE.Vector3();
   function resize(first) {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
     size = [w, h];
     renderer.setPixelRatio(min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
-    const f = frame(half, w, h);
-    perimeter = 4 * (half[0] + half[1] - 2 * corner) + 2 * PI * corner;
+    const [f, s] = pickShape(w, h);
+    half = s.ring.map(r => r + REACH); corner = s.corner + REACH;
+    perimeter = around(half, corner);
+    // Clockwise from the top.
+    const spots = pads.map((_, i) => { const o = track(.5 - i / pads.length, {}, s.ring, s.corner); return [o.x, o.z]; });
     spots.forEach(([x, z], i) => { const p = pads[i]; p.tx = x; p.tz = z; if (first) { p.x = x; p.z = z; } });
     base.set(0, sin(PITCH) * f.d, cos(PITCH) * f.d);
     camera.position.copy(base); camera.lookAt(0, 0, 0);
@@ -441,6 +450,13 @@ export function createScene(canvas, { onTap, calm = false }) {
       splash(0, 0, 2);
     },
     party() { for (let i = 0; i < 5; i++) setTimeout(() => splash((random() - .5) * half[0], (random() - .5) * half[1], 1.2), i * 260); },
+    // The middle of the island on screen, and how many pixels one unit spans.
+    middle() {
+      v.set(0, .3, 0).project(camera);
+      const x = (v.x + 1) / 2 * size[0], y = (1 - v.y) / 2 * size[1];
+      v.set(1, .3, 0).project(camera);
+      return [x, y, (v.x + 1) / 2 * size[0] - x];
+    },
     // Where a letter sits on screen, for tests and for screen reader focus.
     where(ch) {
       const p = pads[LETTERS.indexOf(ch)];

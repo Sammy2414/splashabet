@@ -48,6 +48,12 @@ h1{font-size:clamp(46px,13.5vw,104px);color:#fff;-webkit-text-stroke:clamp(9px,1
 #feed span{display:inline-block;padding:3px 13px;border-radius:12px;background:#ffffffe0}
 @media(max-width:979px){#hud{padding-top:54px}}
 
+#mid{position:fixed;width:0;height:0}
+#challenge{position:absolute;transform:translate(-50%,-50%);width:clamp(118px,calc(var(--u)*6.8),190px);height:clamp(56px,calc(var(--u)*3.7),96px);padding:4px 12px;border-radius:50%/46%;background:#ffd23e;box-shadow:0 5px 0 #a37b00;line-height:1.2}
+#challenge:active{transform:translate(-50%,calc(-50% + 3px));box-shadow:0 2px 0 #a37b00}
+#challenge:disabled{opacity:1;background:#f3dfae;box-shadow:0 3px 0 #b99a5c;color:#5d5236}
+#challenge b{display:block;font:400 clamp(17px,calc(var(--u)*1),24px)/1.1 "Titan One","Trebuchet MS",sans-serif}
+#challenge span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 #banner{position:fixed;inset:0;display:grid;place-items:center;padding:20px;pointer-events:none}
 #banner>div{max-width:min(620px,100%);padding:26px 34px 28px;border-radius:28px;background:var(--cream);text-align:center;box-shadow:0 10px 0 #0b3a4655;animation:pop .35s cubic-bezier(.3,1.6,.5,1) both}
 #banner strong{display:block;font-size:clamp(34px,8.5vw,62px);margin:4px 0 10px}

@@ -11,7 +11,7 @@ last swimmer with a ring wins.
 - **One device**: pass a phone around, or swim solo for a best score.
 - **18 category packs** with 427 categories, plus your own.
 - **Spoken or typed answers.** Spoken suits a voice call; typed suits a group chat.
-- **Pearls** on harder letters (I J K N O) buy a pass. **Questioning** a word puts it to a vote.
+- **Pearls** on harder letters (I J K N O) buy a pass. The **Challenge** button in the middle puts a word to a vote.
 
 ## Put it online for free
 

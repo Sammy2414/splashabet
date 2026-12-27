@@ -166,8 +166,9 @@ function renderGame() {
 
   const last = v.last && playerById(v.last.id);
   const ask = v.phase === 'turn' && v.last?.open && last && !solo && (local() || v.last.id !== me);
-  $('challenge').hidden = !ask;
-  if (ask) $('challenge').textContent = `Question ${last.name}'s ${v.last.word || v.last.letter}`;
+  $('challenge').hidden = solo || v.phase === 'over';
+  $('challenge').disabled = !ask;
+  $('asked').textContent = ask ? `${last.name}'s ${v.last.word || v.last.letter}` : '';
   const canPass = myTurn() && !solo && cur?.pearls > 0;
   $('pass').hidden = !canPass;
   $('pass').textContent = 'Pass for a pearl';
@@ -205,7 +206,7 @@ function renderVote() {
   const p = playerById(v.last?.id), done = v.vote.yes.includes(me) || v.vote.no.includes(me);
   $('votetitle').textContent = v.last?.word ? `Does “${v.last.word}” count?` : `Does ${p?.name}'s ${v.last?.letter} word count?`;
   const by = playerById(v.vote.by);
-  $('votetext').textContent = `${by ? by.name + ' questioned it. ' : ''}The category is ${v.category.toLowerCase()}. If it doesn't count, ${p?.name} loses a ring.`;
+  $('votetext').textContent = `${by ? by.name + ' challenged it. ' : ''}The category is ${v.category.toLowerCase()}. If it doesn't count, ${p?.name} loses a ring.`;
   const may = local() || (v.vote.voters.includes(me) && !done);
   $('votebuttons').hidden = !may;
   $('votecount').textContent = local() ? 'Decide together.' : `${v.vote.yes.length + v.vote.no.length} of ${v.vote.voters.length} have voted${done ? '. Waiting for the rest' : ''}`;
@@ -510,10 +511,18 @@ function renderKeys() {
 }
 
 // ---- clock ----------------------------------------------------------------
-let ticked = 0;
+let ticked = 0, midKey = '';
+// Keep the Challenge button on the island, whatever the camera does.
+function placeMiddle() {
+  const [x, y, u] = scene?.middle() ?? [innerWidth / 2, innerHeight - 160, 20], key = [x, y, u].map(Math.round).join();
+  if (key === midKey) return;
+  midKey = key;
+  $('mid').style.cssText = `left:${x}px;top:${y}px;--u:${u}px`;
+}
 function clock(t) {
   requestAnimationFrame(clock);
   const v = view, s = $('secs');
+  placeMiddle();
   if (!v || document.body.dataset.screen !== 'game') { scene?.setLap(t / 26000 % 1, false); return; }
   let f = 0, left = 0;
   if (v.phase === 'turn') left = timeLeft();
