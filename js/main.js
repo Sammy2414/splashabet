@@ -105,16 +105,18 @@ function apply(next) {
     seenNews = 0;
     if (document.body.dataset.screen !== 'lobby' && !local()) show('lobby');
     scene?.setSunk('');
+    scene?.pick('');
     renderLobby();
     return;
   }
   if (document.body.dataset.screen !== 'game') { show('game'); seenNews = next.news?.n ?? 0; shownMove = -1; keepAwake(); }
-  scene?.setSunk(next.sunk);
+  scene?.setSunk(next.sunk.replace(next.pending, ''));
+  scene?.pick(next.pending);
   renderKeys();
   if (next.news && next.news.n !== seenNews) { seenNews = next.news.n; report(next.news); }
   if (next.phase === 'draw' && was?.round !== next.round) { say(''); dealt = false; }
   if (next.phase === 'draw' && next.category && !was?.category) play('round');
-  if (next.phase === 'turn' && was?.phase === 'turn' && next.move !== was.move) play('pass');
+  if (next.phase === 'turn' && was?.phase === 'turn' && next.move !== was.move) play('splash');
   if (next.phase === 'turn' && next.move !== shownMove) {
     shownMove = next.move;
     $('word').value = '';
@@ -128,7 +130,7 @@ function apply(next) {
 function report(n) {
   const p = playerById(n.id), name = p ? (p.id === me && !local() ? 'You' : p.name) : 'Someone';
   switch (n.type) {
-    case 'sink': say(`${name}: ${n.word || n.letter}`); play('splash'); break;
+    case 'sink': say(`${name}: ${n.word || n.letter}`); if (view.pending) play('pick'); break;
     case 'caught': say(''); scene?.chomp(); play('gulp'); if (local() || n.id === me) navigator.vibrate?.([90, 60, 200]); break;
     case 'sweep': say(''); play('win'); break;
     case 'tossed': say(`${n.letter} is back. ${name}: −1 ring`); play('no'); break;
@@ -448,6 +450,8 @@ function goHome(note = '') {
   $('homenote').textContent = note;
   document.body.style.removeProperty('--who');
   scene?.setSunk('');
+  scene?.pick('');
+  scene?.arm('');
   show('home');
 }
 
@@ -503,6 +507,7 @@ function tapped(letter) {
     return;
   }
   if (document.body.dataset.screen !== 'game' || !myTurn()) return;
+  if (letter === view.pending) return;
   if (view.sunk.includes(letter)) { scene?.refuse(letter); return play('no'); }
   if (view.settings.mode === 'type') { const w = $('word'); w.value = letter; w.focus(); scene?.arm(letter); return; }
   act({ t: 'tap', letter, move: view.move });
@@ -531,7 +536,7 @@ addEventListener('keydown', e => {
 function renderKeys() {
   if (scene || !view) return;
   $('keys').hidden = false;
-  $('keys').replaceChildren(...[...LETTERS].map(l => el('button', { disabled: view.sunk.includes(l), onclick: () => tapped(l) }, l)));
+  $('keys').replaceChildren(...[...LETTERS].map(l => el('button', { disabled: view.sunk.includes(l) && l !== view.pending, className: l === view.pending ? 'picked' : '', onclick: () => tapped(l) }, l)));
 }
 
 // ---- clock ----------------------------------------------------------------
@@ -596,7 +601,7 @@ show('home');
 try {
   const { createScene } = await import('./scene.js');
   scene = createScene($('lagoon'), { onTap: tapped, calm });
-  if (view) scene.setSunk(view.sunk);
+  if (view) { scene.setSunk(view.sunk.replace(view.pending, '')); scene.pick(view.pending); }
 } catch (e) {
   console.error(e);
   $('lagoon').hidden = true;

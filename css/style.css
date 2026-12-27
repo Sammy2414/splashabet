@@ -147,6 +147,7 @@ dialog b{font-weight:900}dialog p{margin-top:10px;font-weight:600}
 #codein{margin-top:6px;font-size:30px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}
 
 #keys{position:fixed;inset:200px 14px 190px;display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:8px;align-content:center;max-width:760px;margin:auto}
+#keys .picked{transform:scale(1.35);background:#ffd23e;z-index:1}
 #keys button{font-size:22px;padding:0}
 
 @media(max-height:520px) and (orientation:landscape){

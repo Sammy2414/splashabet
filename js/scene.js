@@ -152,7 +152,7 @@ export function createScene(canvas, { onTap, calm = false }) {
     const foam = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .55, depthWrite: false }));
     foam.position.y = .04;
     scene.add(g, foam);
-    return { g, pad, foam, hit, x: 0, z: 0, y: 0, vy: 0, dip: 0, up: true, delay: 0, wob: random() * 7, tilt: 0, ch };
+    return { g, pad, foam, hit, x: 0, z: 0, y: 0, vy: 0, dip: 0, up: true, delay: 0, wob: random() * 7, tilt: 0, size: 1, ch };
   });
   const hits = pads.map(p => p.hit);
 
@@ -313,7 +313,7 @@ export function createScene(canvas, { onTap, calm = false }) {
   });
 
   // ---- animation ---------------------------------------------------------
-  let time = 0, lap = 0, lapGoal = 0, sweepFrac = 0, tint = new THREE.Color('#ffd23e'), lunge = 0, shake = 0, duck = 0, yaw = 0, armed = '';
+  let time = 0, lap = 0, lapGoal = 0, sweepFrac = 0, tint = new THREE.Color('#ffd23e'), lunge = 0, shake = 0, duck = 0, yaw = 0, armed = '', picked = '';
   const pale = new THREE.Color('#fff'), alarm = new THREE.Color('#ff2f2f'), col = new THREE.Color(), pt = { x: 0, z: 0, a: 0 };
 
   function step(dt) {
@@ -323,14 +323,18 @@ export function createScene(canvas, { onTap, calm = false }) {
       p.x = ease(p.x, p.tx, dt, 5); p.z = ease(p.z, p.tz, dt, 5);
       if (p.delay > 0) { p.delay -= dt; if (p.delay <= 0 && p.up) splash(p.x, p.z, .35); }
       const bob = calm ? 0 : sin(time * 1.5 + p.wob) * .06;
-      const lifted = (i === hover || p.ch === armed) ? .28 : 0;
+      const big = p.up && (p.ch === picked || p.ch === armed), lifted = big ? .8 : i === hover ? .28 : 0;
+      p.size = ease(p.size, big ? 1.6 : 1, dt, 11);
+      p.g.scale.setScalar(p.size); p.hit.scale.setScalar(1 / p.size);     // looks bigger, but never blocks its neighbours
       const goal = p.up && p.delay <= 0 ? bob + lifted : -4;
       // A damped spring: floats pop up past the surface, then settle.
       const k = p.up ? 70 : 34, c = p.up ? 7.5 : 9;
       p.vy += ((goal - p.y) * k - p.vy * c) * dt;
       p.y += p.vy * dt;
       const wob = calm ? 0 : .035;
-      p.g.position.set(p.x, p.y, p.z);
+      // Step outwards while enlarged, clear of the timer and the neighbours.
+      const out = (p.size - 1) * 1.7, far = hypot(p.x, p.z) || 1;
+      p.g.position.set(p.x + p.x / far * out, p.y, p.z + p.z / far * out);
       p.g.rotation.set(sin(time * 1.1 + p.wob) * wob + p.tilt, 0, cos(time * .9 + p.wob * 2) * wob);
       p.tilt = ease(p.tilt, 0, dt, 4);
       p.g.visible = p.y > -3.2;
@@ -430,6 +434,8 @@ export function createScene(canvas, { onTap, calm = false }) {
     },
     // f: 0..1 round the raft. active: whether a turn is really being timed.
     setLap(f, active, color) { lapGoal = f; sweepFrac = active; if (color) tint.set(color); },
+    // The letter in play: enlarged on everyone's screen until the turn ends.
+    pick(ch) { picked = ch || ''; },
     arm(ch) { armed = ch || ''; },
     refuse(ch) { const p = pads[LETTERS.indexOf(ch)]; if (p) p.tilt = .5; },
     chomp() {
