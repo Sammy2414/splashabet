@@ -78,7 +78,7 @@ function perform(id, m) {
 }
 function answer(why, m) {
   if (why === 'bad-word' || why === 'repeat') {
-    say(why === 'repeat' ? 'Someone already said that' : 'It has to start with that letter');
+    say(why === 'repeat' ? 'Already said' : 'Wrong first letter');
     const f = $('wordform'); f.classList.remove('bad'); void f.offsetWidth; f.classList.add('bad');
     play('no');
   } else if (why === 'sunk') scene?.refuse(m.letter);
@@ -124,12 +124,12 @@ function apply(next) {
 function report(n) {
   const p = playerById(n.id), name = p ? (p.id === me && !local() ? 'You' : p.name) : 'Someone';
   switch (n.type) {
-    case 'sink': say(`${name} sank ${n.word || n.letter}${n.pearl ? ' and found a pearl' : ''}`); play('splash'); if (n.pearl) play('pearl'); break;
-    case 'pass': say(`${name} spent a pearl to pass`); play('pass'); break;
+    case 'sink': say(`${name}: ${n.word || n.letter}${n.pearl ? ' +1 pearl' : ''}`); play('splash'); if (n.pearl) play('pearl'); break;
+    case 'pass': say(`${name} passed`); play('pass'); break;
     case 'caught': say(''); scene?.chomp(); play('gulp'); if (local() || n.id === me) navigator.vibrate?.([90, 60, 200]); break;
     case 'sweep': say(''); play('win'); break;
-    case 'tossed': say(`${n.letter} floats back. ${name} ${name === 'You' ? 'lose' : 'loses'} a ring`); play('no'); break;
-    case 'kept': say('The word counts. Swim on'); break;
+    case 'tossed': say(`${n.letter} is back. ${name}: −1 ring`); play('no'); break;
+    case 'kept': say('It counts'); break;
     case 'skip': say(''); break;
     case 'vote': play('vote'); break;
     case 'over': play('win'); scene?.party(); break;
@@ -145,7 +145,7 @@ function rings(p) {
 function renderGame() {
   const v = view, cur = playerById(v.turn), color = COLORS[cur?.color ?? 0], solo = v.players.length === 1;
   document.body.style.setProperty('--who', color);
-  $('pack').textContent = `Round ${v.round}, ${v.pack.toLowerCase()}`;
+  $('pack').textContent = v.pack;
   $('category').textContent = v.category;
   const mine = cur && (cur.id === me && !local());
   $('who').textContent = solo ? `${v.players[0].score} sunk` : mine ? 'Your turn' : cur ? `${cur.name}'s turn` : '';
@@ -171,7 +171,8 @@ function renderGame() {
   $('asked').textContent = ask ? `${last.name}'s ${v.last.word || v.last.letter}` : '';
   const canPass = myTurn() && !solo && cur?.pearls > 0;
   $('pass').hidden = !canPass;
-  $('pass').textContent = 'Pass for a pearl';
+  $('pass').replaceChildren('Pass ', icon('pearl'));
+  $('pass').setAttribute('aria-label', 'Pass, costs 1 pearl');
   $('skip').hidden = kind === 'guest' || !['turn', 'ready'].includes(v.phase);
 
   renderBanner();
@@ -191,11 +192,11 @@ function renderBanner() {
   b.className = v.phase === 'caught' ? 'bad' : v.phase === 'sweep' ? 'good' : '';
   const box = el('div');
   if (v.phase === 'ready') {
-    box.append(v.pack, el('strong', {}, v.category), solo ? 'Get ready' : you ? 'You start' : `${p?.name} starts`, el('i', { style: `animation-duration:${v.left}ms` }));
+    box.append(el('strong', {}, v.category), solo ? '' : you ? 'You start' : `${p?.name} starts`, el('i', { style: `animation-duration:${v.left}ms` }));
   } else if (v.phase === 'caught') {
     const left = p?.rings ?? 0;
-    box.append(el('strong', {}, 'Gulp!'), `The shark caught ${you ? 'you' : p?.name}. ` + (left ? `${left} ${left === 1 ? 'ring' : 'rings'} left` : solo ? 'No rings left' : you ? "You're out" : `${p?.name} is out`));
-  } else box.append(el('strong', {}, 'Clean sweep!'), 'All 20 sunk. A ring back for everyone still in, and a faster shark');
+    box.append(el('strong', {}, 'Gulp!'), left ? `${solo || you ? '' : p?.name + ': '}${left} ${left === 1 ? 'ring' : 'rings'} left` : solo ? 'No rings left' : you ? "You're out" : `${p?.name} is out`);
+  } else box.append(el('strong', {}, 'Clean sweep!'), '+1 ring each. Faster shark.');
   b.replaceChildren(box);
 }
 
@@ -204,12 +205,11 @@ function renderVote() {
   $('vote').hidden = !on;
   if (!on) return;
   const p = playerById(v.last?.id), done = v.vote.yes.includes(me) || v.vote.no.includes(me);
-  $('votetitle').textContent = v.last?.word ? `Does “${v.last.word}” count?` : `Does ${p?.name}'s ${v.last?.letter} word count?`;
-  const by = playerById(v.vote.by);
-  $('votetext').textContent = `${by ? by.name + ' challenged it. ' : ''}The category is ${v.category.toLowerCase()}. If it doesn't count, ${p?.name} loses a ring.`;
+  $('votetitle').textContent = v.last?.word ? `Does “${v.last.word}” count?` : `Does ${p?.name}'s ${v.last?.letter} count?`;
+  $('votetext').textContent = v.category;
   const may = local() || (v.vote.voters.includes(me) && !done);
   $('votebuttons').hidden = !may;
-  $('votecount').textContent = local() ? 'Decide together.' : `${v.vote.yes.length + v.vote.no.length} of ${v.vote.voters.length} have voted${done ? '. Waiting for the rest' : ''}`;
+  $('votecount').textContent = local() ? '' : `${v.vote.yes.length + v.vote.no.length} of ${v.vote.voters.length} voted`;
 }
 
 function renderOver() {
@@ -221,16 +221,16 @@ function renderOver() {
   document.body.style.setProperty('--who', COLORS[w.color]);
   if (solo) {
     const best = store.get('best', 0);
-    $('overline').textContent = w.score > best ? 'New personal best' : `Your best is ${best}`;
+    $('overline').textContent = w.score > best ? 'New best' : `Best: ${best}`;
     if (w.score > best) store.set('best', w.score);
     $('winner').textContent = `${w.score} sunk`;
   } else {
-    $('overline').textContent = 'Last one afloat';
+    $('overline').textContent = '';
     $('winner').textContent = w.id === me && !local() ? 'You win!' : `${w.name} wins!`;
   }
   $('podium').replaceChildren(...(solo ? [] : order.map(p => el('li', { style: `--c:${COLORS[p.color]}` }, el('b', {}, p.name), `${p.score} sunk`))));
   $('again').hidden = kind === 'guest';
-  $('overwait').textContent = kind === 'guest' ? 'The host can start another game.' : '';
+  $('overwait').textContent = kind === 'guest' ? 'Waiting for the host' : '';
 }
 
 // ---- lobby and setup ------------------------------------------------------
@@ -240,7 +240,7 @@ function renderLobby() {
   const people = local() ? game.state.players : view.players, host = kind !== 'guest';
   $('room').hidden = local();
   $('code').textContent = net?.code ?? '';
-  $('listtitle').textContent = local() ? 'Who is playing?' : `Swimmers (${people.length})`;
+  $('listtitle').textContent = `Players (${people.length})`;
   $('addform').hidden = !local() || people.length >= 10;
   $('list').replaceChildren(...people.map(p => {
     const li = el('li', { style: `--c:${COLORS[p.color]}`, className: p.online ? '' : 'off' }, p.name + (p.id === me && !local() ? ' (you)' : ''));
@@ -254,11 +254,11 @@ function renderLobby() {
   $('options').hidden = !host;
   const s = view?.settings;
   $('rules').hidden = host;
-  if (!host) $('rules').textContent = `${s.lap}-second laps, ${s.rings} ${s.rings === 1 ? 'ring' : 'rings'} each, ${s.mode === 'type' ? 'typed' : 'spoken'} answers. Categories: ${packNames(s.packs)}${s.custom ? `, plus ${s.custom} of the host's own` : ''}.`;
+  if (!host) $('rules').textContent = `${s.lap} sec laps, ${s.rings} ${s.rings === 1 ? 'ring' : 'rings'}, ${s.mode === 'type' ? 'typed' : 'spoken'}. ${s.packs.length ? packNames(s.packs).replace(/^./, c => c.toUpperCase()) : ''}${s.custom ? ` +${s.custom} custom` : ''}`;
   $('begin').hidden = !host;
   $('begin').disabled = local() ? !people.length : people.filter(p => p.online).length < 2;
-  $('begin').textContent = people.length === 1 && local() ? 'Swim solo' : 'Start the game';
-  $('waiting').textContent = host ? (local() ? (people.length ? '' : 'Add at least one player.') : people.length < 2 ? 'Send the link to your friends. You can start once one of them is in.' : '') : 'Waiting for the host to start.';
+  $('begin').textContent = people.length === 1 && local() ? 'Play solo' : 'Start';
+  $('waiting').textContent = host ? (local() ? (people.length ? '' : 'Add a player') : people.length < 2 ? 'Invite a friend to start' : '') : 'Waiting for the host';
 }
 
 function buildOptions() {
@@ -270,16 +270,15 @@ function buildOptions() {
     const boxes = [...packs.querySelectorAll('input')], on = !boxes.every(b => b.checked);
     boxes.forEach(b => { b.checked = on; });
     readOptions();
-  } }, 'Select all or none');
+  } }, 'All / none');
   packs.append(all);
-  const own = el('fieldset', {}, el('legend', {}, 'Your own categories'),
-    el('textarea', { id: 'custom', value: settings.custom.join('\n'), placeholder: 'Things in our group chat\nPlaces we have been together' }),
-    el('small', {}, 'One per line. They are mixed in with the ones above.'));
+  const own = el('fieldset', {}, el('legend', {}, 'Your own, one per line'),
+    el('textarea', { id: 'custom', value: settings.custom.join('\n'), placeholder: 'Things in our group chat\nPlaces we have been together' }));
   own.querySelector('textarea').setAttribute('aria-label', 'Your own categories, one per line');
   $('options').replaceChildren(
-    pick('mode', 'Answers', ['say', 'type'], v => v === 'say' ? 'Say it out loud' : 'Type it'),
+    pick('mode', 'Answers', ['say', 'type'], v => v === 'say' ? 'Say it' : 'Type it'),
     pick('lap', 'Shark lap', LAPS, v => `${v} sec`),
-    pick('rings', 'Rings each', RINGS, String),
+    pick('rings', 'Rings', RINGS, String),
     packs, own);
 }
 function readOptions() {
@@ -311,11 +310,11 @@ $('addform').addEventListener('submit', e => {
 });
 
 // ---- rooms ----------------------------------------------------------------
-const problem = e => e?.type === 'full' ? 'That room is full. Ten can play at once.'
-  : e?.type === 'peer-unavailable' || e?.type === 'bye' ? "That room isn't open. Check the code with the host."
-  : e?.type === 'browser-incompatible' ? "This browser can't connect to rooms. Try Chrome, Safari or Firefox."
-  : e?.message === 'timeout' ? "Couldn't get through. Try again, or switch from a work or school network."
-  : "Couldn't reach the room service. Check your connection and try again.";
+const problem = e => e?.type === 'full' ? 'Room full (10 max)'
+  : e?.type === 'peer-unavailable' || e?.type === 'bye' ? 'Room not found. Check the code.'
+  : e?.type === 'browser-incompatible' ? 'Browser not supported. Try Chrome or Safari.'
+  : e?.message === 'timeout' ? "Couldn't connect. Try another network."
+  : "Couldn't connect. Check your internet.";
 
 function myName() {
   const n = cleanName($('name').value);
@@ -324,7 +323,7 @@ function myName() {
 }
 async function openRoom() {
   if (busy) return;
-  busy = true; $('create').disabled = true; $('homenote').textContent = 'Opening a room…'; measure();
+  busy = true; $('create').disabled = true; $('homenote').textContent = 'Opening…'; measure();
   try {
     const g = createGame({ settings }), mine = g.addPlayer(myName());
     links = new Map();
@@ -380,8 +379,8 @@ function kick(id) {
 
 async function enterRoom(code) {
   if (busy) return;
-  if (!validCode(code)) { $('joinnote').textContent = 'Codes are five letters with no vowels, such as BCDFG.'; return; }
-  busy = true; $('joingo').disabled = true; $('joinnote').textContent = 'Swimming over…';
+  if (!validCode(code)) { $('joinnote').textContent = 'Codes are 5 letters, no vowels.'; return; }
+  busy = true; $('joingo').disabled = true; $('joinnote').textContent = 'Joining…';
   let token;
   try { token = sessionStorage.getItem('splash.' + code); } catch { /* fine */ }
   if (!token) {
@@ -392,14 +391,14 @@ async function enterRoom(code) {
   try {
     const n = await joinRoom(code, {
       hello: () => ({ t: 'join', name, token }),
-      onStatus: s => say(s === 'lost' ? 'Connection lost. Getting you back in…' : 'Back in the water'),
-      onEnd: () => goHome('The room closed, or the connection was lost.'),
+      onStatus: s => say(s === 'lost' ? 'Reconnecting…' : 'Reconnected'),
+      onEnd: () => goHome('Connection lost'),
       onMessage(m) {
         if (m?.t === 'welcome') me = m.id;
         else if (m?.t === 'state') { if (kind === 'home') kind = 'guest'; if (kind === 'guest') apply(m.s); }
         else if (m?.t === 'no') answer(m.why, m);
-        else if (m?.t === 'kicked') goHome('The host removed you from the room.');
-        else if (m?.t === 'bye') goHome('The host closed the room.');
+        else if (m?.t === 'kicked') goHome('Removed by the host');
+        else if (m?.t === 'bye') goHome('Room closed');
       },
     });
     if (!$('joinbox').open) {                 // they pressed Cancel while we were connecting
@@ -448,7 +447,7 @@ $('home2').onclick = () => goHome();
 $('leave').onclick = async () => {
   const s = document.body.dataset.screen;
   if (s === 'setup') return goHome();
-  if (await ask(s === 'lobby' ? 'Leave the room?' : 'Leave the game?', kind === 'host' ? 'You are the host, so this closes the room for everyone.' : local() ? 'This game will end.' : 'Your friends can carry on without you.')) goHome();
+  if (await ask('Leave?', kind === 'host' ? 'This closes the room for everyone.' : '')) goHome();
 };
 $('help').onclick = () => $('howto').showModal();
 $('challenge').onclick = () => act({ t: 'challenge' });
@@ -460,8 +459,8 @@ $('invite').onclick = async () => {
   const url = location.href.split('#')[0] + '#' + net.code, b = $('invite');
   try {
     if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Splashabet', text: `Join my Splashabet room: ${net.code}`, url });
-    else { await navigator.clipboard.writeText(url); b.textContent = 'Link copied'; setTimeout(() => { b.textContent = 'Copy invite link'; }, 1800); }
-  } catch (e) { if (e.name !== 'AbortError') b.textContent = 'Share the code instead'; }
+    else { await navigator.clipboard.writeText(url); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1800); }
+  } catch (e) { if (e.name !== 'AbortError') b.textContent = 'Share the code'; }
 };
 function sound(on) { setMuted(!on); $('sound').setAttribute('aria-pressed', on); store.set('sound', on); }
 $('sound').onclick = () => sound($('sound').getAttribute('aria-pressed') !== 'true');
@@ -489,9 +488,9 @@ $('wordform').addEventListener('submit', e => {
   e.preventDefault();
   const word = $('word').value.trim(), letter = word[0]?.toUpperCase() ?? '';
   if (!myTurn()) return;
-  if (/[QUVXYZ]/.test(letter)) { say(`There's no ${letter} on the board`); return play('no'); }
+  if (/[QUVXYZ]/.test(letter)) { say(`No ${letter} in this game`); return play('no'); }
   if (word.length < 2 || !LETTERS.includes(letter)) return answer('bad-word', {});
-  if (view.sunk.includes(letter)) { say(`${letter} has already sunk`); scene?.refuse(letter); return play('no'); }
+  if (view.sunk.includes(letter)) { say(`${letter} is gone`); scene?.refuse(letter); return play('no'); }
   act({ t: 'tap', letter, word, move: view.move });
 });
 $('word').addEventListener('input', e => scene?.arm(e.target.value.trim()[0]?.toUpperCase()));
@@ -546,12 +545,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && vi
 function plainHome() {
   $('codein').value = '';
   $('create').classList.add('go'); $('join').classList.remove('go');
-  $('join').textContent = 'Join a room';
+  $('join').textContent = 'Join room';
   $('join').onclick = () => { $('joinnote').textContent = ''; $('joinbox').showModal(); $('codein').focus(); };
 }
 function invited(code) {
   $('codein').value = code;
-  $('homenote').textContent = `You're invited to room ${code}. Add your name, then join.`;
+  $('homenote').textContent = '';
   $('join').classList.add('go'); $('create').classList.remove('go');
   $('join').textContent = `Join ${code}`;
   $('join').onclick = () => { $('joinnote').textContent = ''; $('joinbox').showModal(); enterRoom(code); };
@@ -563,8 +562,8 @@ sound(store.get('sound', true));
 if (PREVIEW) {
   $('create').hidden = $('join').hidden = true;
   $('onedevice').classList.add('go');
-  $('onedevice').textContent = 'Play on this device';
-  $('homenote').textContent = 'This preview plays solo or passed around. Online rooms work on the hosted copy.';
+  $('onedevice').textContent = 'Play';
+  $('homenote').textContent = 'Online rooms need the website.';
 } else {
   const c = cleanCode(location.hash);
   if (validCode(c)) invited(c);
