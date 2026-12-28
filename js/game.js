@@ -6,7 +6,7 @@ export const LETTERS = 'ABCDEFGHIJKLMNOPRSTW';   // the ones that start plenty o
 export const MAX_PLAYERS = 10;
 export const LAPS = [6, 8, 10, 15, 20];
 export const RINGS = [1, 2, 3, 5];
-const T = { draw: 45000, caught: 3600, sweep: 3400, vote: 15000 };
+const T = { draw: 45000, caught: 3600, sweep: 3400, explain: 40000, vote: 20000 };
 
 export const defaults = () => ({ lap: 10, rings: 3, mode: 'say', packs: PACKS.map(p => p.id), custom: [] });
 
@@ -193,7 +193,7 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
     if (g.phase !== 'turn' || p?.id !== id || move !== g.move || !letter) return 'not-now';
     p.score++;
     g.pending = '';
-    g.last = { id, letter, word, open: true };
+    g.last = { id, letter, word, open: true, left: g.deadline - now, lapMs: g.lapMs };
     if (g.sunk.length === LETTERS.length) {
       g.sweeps++;
       for (const q of alive()) q.rings = Math.min(g.settings.rings, q.rings + 1);
@@ -207,24 +207,35 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
     return 'ok';
   }
 
-  // Anyone but the last tapper may challenge the last answer. With two
+  // Anyone but the last tapper may challenge the last answer. The clock stops
+  // while its owner explains it, and then the others judge. With two
   // players the challenger decides; with more, everyone else votes.
   function challenge(id, now) {
     if (g.phase !== 'turn' || !g.last?.open || g.solo) return 'not-now';
     if (!g.local && (g.last.id === id || !get(id)?.online)) return 'not-now';
     const voters = g.players.filter(p => p.online && p.id !== g.last.id).map(p => p.id);
     g.last.open = false;
-    g.vote = { by: g.local ? 0 : id, voters, yes: [], no: [], left: Math.max(0, g.deadline - now) };
-    if (voters.length < 2) { closeVote(now, true); return 'ok'; }
+    g.vote = { by: g.local ? 0 : id, voters, yes: [], no: [], stage: 'explain', reason: '', left: Math.max(0, g.deadline - now) };
     g.phase = 'vote';
-    g.deadline = g.local ? 0 : now + T.vote;
+    g.deadline = g.local ? 0 : now + T.explain;
     tell('vote', { id });
     return 'ok';
   }
 
+  function explain(id, text, now) {
+    if (g.phase !== 'vote' || g.vote.stage !== 'explain' || (!g.local && g.last?.id !== id)) return 'not-now';
+    g.vote.reason = clean(text, 120);
+    judge(now);
+    return 'ok';
+  }
+  function judge(now) {
+    g.vote.stage = 'judge';
+    g.deadline = g.local ? 0 : now + T.vote;
+  }
+
   function vote(id, keep, now) {
     const v = g.vote;
-    if (g.phase !== 'vote' || !v) return 'not-now';
+    if (g.phase !== 'vote' || v?.stage !== 'judge') return 'not-now';
     if (g.local) { closeVote(now, !keep); return 'ok'; }
     if (!v.voters.includes(id) || v.yes.includes(id) || v.no.includes(id)) return 'not-now';
     (keep ? v.yes : v.no).push(id);
@@ -235,6 +246,8 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
   function tally(now, force) {
     const v = g.vote;
     const waiting = v.voters.some(id => get(id)?.online && !v.yes.includes(id) && !v.no.includes(id));
+    if (!v.voters.some(id => get(id)?.online)) return closeVote(now, false);
+    if (v.stage === 'explain') { if (force || !get(g.last?.id)?.online) judge(now); return; }
     if (force || !waiting) closeVote(now, v.no.length > v.yes.length);
   }
 
@@ -243,9 +256,10 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
     const p = g.last && get(g.last.id);
     g.vote = null;
     if (tossed && p) {
-      // The letter comes back and so does the turn, with a fresh clock. The
+      // The letter comes back and so does the turn, on the time its owner had
+      // left (three seconds at least, so there is a chance to answer). The
       // rejected word stays on the used list, so it can't be sent again.
-      const { letter } = g.last;
+      const { letter, left: had, lapMs } = g.last;
       g.sunk = g.sunk.replace(letter, '');
       p.score--;
       g.last = null;
@@ -253,14 +267,17 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
       if (p.online && p.rings > 0) {
         unsink();
         g.turn = g.players.indexOf(p);
-        return startLap(now);
+        startLap(now);
+        g.lapMs = lapMs;
+        g.deadline = now + Math.min(lapMs, Math.max(3000, had));
+        return;
       }
     } else tell('kept', { id: p?.id ?? 0 });
     g.last = null;
     if (!(current()?.rings > 0 && current().online)) { unsink(); advance(); return startLap(now); }
     // Resume the same lap, so questioning a word never buys a fresh clock.
     g.phase = 'turn';
-    g.deadline = now + Math.min(g.lapMs, left + 1500);
+    g.deadline = now + left;
   }
 
   // Returns true when something changed and everyone needs the new state.
@@ -296,7 +313,7 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
   }
 
   return {
-    state: g, addPlayer, removePlayer, setOnline, start, choose, begin, tap, done, challenge, vote, tick, toLobby, view,
+    state: g, addPlayer, removePlayer, setOnline, start, choose, begin, tap, done, challenge, explain, vote, tick, toLobby, view,
     configure(s) { if (g.phase === 'lobby' || g.phase === 'over') g.settings = cleanSettings(s); },
   };
 }

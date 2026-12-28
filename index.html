@@ -98,6 +98,7 @@
   <div>
     <h2 id="votetitle"></h2>
     <p id="votetext"></p>
+    <form id="explain" autocomplete="off"><input id="reason" maxlength="120" placeholder="Why it counts" aria-label="Why it counts"><button class="go">Done</button></form>
     <div class="row" id="votebuttons"><button id="keep" class="yes">Counts</button><button id="toss" class="go">No way</button></div>
     <p id="votecount"></p>
   </div>
@@ -123,7 +124,7 @@
     <li><b>Draw</b> two categories, pick one, announce it, press Start.</li>
     <li><b>Your turn:</b> tap a letter and name something starting with it. Then tap the timer.</li>
     <li><b>Shark:</b> if it finishes a lap first, you lose a ring. No rings, you're out.</li>
-    <li><b>Challenge</b> a bad answer. If it doesn't count, they go again.</li>
+    <li><b>Challenge</b> a bad answer. They explain, then the others judge. If it fails, they go again.</li>
     <li><b>All 20 sunk:</b> everyone gains a ring and the shark speeds up.</li>
   </ul>
   <p>Last player in wins.</p>

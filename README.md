@@ -11,7 +11,7 @@ swimmer with a ring wins.
 - **One device**: pass a phone around, or swim solo for a best score.
 - **18 category packs** with 427 categories, plus your own.
 - **Spoken or typed answers.** Spoken suits a voice call; typed suits a group chat.
-- The **Challenge** button questions a word: two players, the challenger decides; more, the others vote. If it fails, that player goes again.
+- The **Challenge** button questions a word. Its owner explains, then the others judge: two players, the challenger decides; more, the others vote. If it fails, that player goes again.
 
 ## Put it online for free
 

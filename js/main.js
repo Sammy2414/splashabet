@@ -75,6 +75,7 @@ function perform(id, m) {
     case 'begin': return game.begin(id, now);
     case 'done': return game.done(id, m.move, now);
     case 'challenge': return game.challenge(id, now);
+    case 'explain': return game.explain(id, m.text, now);
     case 'vote': return game.vote(id, m.keep === true, now);
   }
 }
@@ -231,11 +232,19 @@ function renderVote() {
   $('vote').hidden = !on;
   if (!on) return;
   const p = playerById(v.last?.id), done = v.vote.yes.includes(me) || v.vote.no.includes(me);
-  $('votetitle').textContent = v.last?.word ? `Does “${v.last.word}” count?` : `Does ${p?.name}'s ${v.last?.letter} count?`;
-  $('votetext').textContent = v.category;
-  const may = local() || (v.vote.voters.includes(me) && !done);
+  const what = v.last?.word ? `“${v.last.word}”` : v.last?.letter, owner = !local() && p?.id === me;
+  const explaining = v.vote.stage === 'explain', typed = v.settings.mode === 'type' && !local();
+  const speak = explaining && (local() || owner);
+  $('votetitle').textContent = explaining ? (owner ? `Explain ${what}` : `${p?.name}, explain ${what}`)
+    : v.last?.word ? `Does ${what} count?` : `Does ${owner ? 'your' : p?.name + "'s"} ${what} count?`;
+  $('votetext').textContent = v.vote.reason ? `“${v.vote.reason}”` : v.category;
+  if (speak && $('explain').hidden) { $('reason').value = ''; if (typed) setTimeout(() => $('reason').focus(), 0); }
+  $('explain').hidden = !speak;
+  $('reason').hidden = !typed;
+  const may = !explaining && (local() || (v.vote.voters.includes(me) && !done));
   $('votebuttons').hidden = !may;
-  $('votecount').textContent = local() ? '' : `${v.vote.yes.length + v.vote.no.length} of ${v.vote.voters.length} voted`;
+  const alone = v.vote.voters.length === 1;
+  $('votecount').textContent = local() || explaining || (alone && may) ? '' : alone ? `${playerById(v.vote.voters[0])?.name} decides` : `${v.vote.yes.length + v.vote.no.length} of ${v.vote.voters.length} voted`;
 }
 
 function renderOver() {
@@ -480,6 +489,7 @@ $('leave').onclick = async () => {
 $('help').onclick = () => $('howto').showModal();
 $('challenge').onclick = () => act({ t: 'challenge' });
 $('timer').onclick = finish;
+$('explain').addEventListener('submit', e => { e.preventDefault(); act({ t: 'explain', text: $('reason').hidden ? '' : $('reason').value }); });
 $('keep').onclick = () => act({ t: 'vote', keep: true });
 $('toss').onclick = () => act({ t: 'vote', keep: false });
 $('invite').onclick = async () => {

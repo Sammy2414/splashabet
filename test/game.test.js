@@ -113,16 +113,21 @@ test('typed mode checks the first letter and repeats', () => {
   assert.equal(t.s.words[0], 'apple');
 });
 
-test('a successful vote gives the turn back with a fresh lap and no ring lost', () => {
+test('a successful vote gives the turn back on the time that was left', () => {
   const t = setup(['Ana', 'Ben', 'Cy'], { rings: 3, lap: 10 });
   const a = t.cur();
+  t.wait(4000);
   t.tap('J');
   const [b, c] = t.s.players.filter(p => p !== a);
-  t.wait(6000);
+  t.wait(5000);
   t.pick('D');                                  // the next player has already picked
   assert.equal(t.g.challenge(a.id, t.now), 'not-now');
   assert.equal(t.g.challenge(b.id, t.now), 'ok');
   assert.equal(t.s.phase, 'vote');
+  assert.equal(t.g.vote(b.id, false, t.now), 'not-now');      // not before the explanation
+  assert.equal(t.g.explain(b.id, 'x', t.now), 'not-now');
+  assert.equal(t.g.explain(a.id, 'because', t.now), 'ok');
+  assert.equal(t.s.vote.reason, 'because');
   assert.equal(t.g.vote(a.id, true, t.now), 'not-now');
   t.g.vote(b.id, false, t.now);
   assert.equal(t.g.vote(b.id, false, t.now), 'not-now');
@@ -131,7 +136,7 @@ test('a successful vote gives the turn back with a fresh lap and no ring lost', 
   assert.equal(t.cur(), a);
   assert.equal(t.s.sunk, '');
   assert.deepEqual([a.rings, a.score], [3, 0]);
-  assert.equal(t.s.deadline - t.now, 10000);
+  assert.equal(t.s.deadline - t.now, 6000);
   t.tap('K');
   assert.equal(t.cur(), b);
 });
@@ -141,7 +146,10 @@ test('with two players the challenger decides, online or on one device', () => {
     const t = setup(['Ana', 'Ben'], {}, { local });
     const a = t.cur();
     t.tap('A');
-    assert.equal(t.g.challenge(t.cur().id, t.now), 'ok');
+    const b = t.cur();
+    assert.equal(t.g.challenge(b.id, t.now), 'ok');
+    t.g.explain(a.id, '', t.now);
+    assert.equal(t.g.vote(b.id, false, t.now), 'ok');
     assert.equal(t.s.phase, 'turn');
     assert.equal(t.cur(), a);
     assert.equal(t.s.sunk, '');
@@ -151,8 +159,10 @@ test('with two players the challenger decides, online or on one device', () => {
 
 test('a rejected typed word cannot be sent again', () => {
   const t = setup(['Ana', 'Ben'], { mode: 'type' });
+  const a = t.cur();
   t.pick('A', 'asdf');
-  t.g.challenge(t.cur().id, t.now);
+  const b = t.cur();
+  t.g.challenge(b.id, t.now); t.g.explain(a.id, '', t.now); t.g.vote(b.id, false, t.now);
   assert.equal(t.pick('A', 'asdf'), 'repeat');
   assert.equal(t.pick('A', 'apple'), 'ok');
 });
@@ -164,14 +174,17 @@ test('ties and silence keep the word, and the lap resumes instead of restarting'
   t.wait(15000);
   const b = t.cur(), c = t.s.players.find(p => p !== a && p !== b);
   t.g.challenge(b.id, t.now);
+  t.g.explain(a.id, '', t.now);
   t.g.vote(b.id, false, t.now);
   t.g.vote(c.id, true, t.now);
   assert.equal(t.s.sunk, 'A');
   assert.equal(t.cur(), b);
-  assert.ok(t.s.deadline - t.now < 7000);
+  assert.equal(t.s.deadline - t.now, Math.round(20000 * .98) - 15000);
   t.tap('B');
   t.g.challenge(a.id, t.now);
-  t.wait(15001);
+  t.wait(40001);
+  assert.equal(t.s.vote.stage, 'judge');
+  t.wait(20001);
   assert.equal(t.s.phase, 'turn');
   assert.equal(t.s.sunk, 'AB');
 });
@@ -228,4 +241,25 @@ test('categories: unique ids and no repeated prompts', () => {
   assert.equal(new Set(PACKS.map(p => p.id)).size, PACKS.length);
   assert.equal(new Set(all.map(c => c.toLowerCase())).size, all.length);
   assert.ok(all.length > 400, `${all.length} prompts`);
+});
+
+test('an almost empty clock still leaves three seconds to answer again', () => {
+  const t = setup(['Ana', 'Ben'], { lap: 10 });
+  const a = t.cur();
+  t.wait(9500); t.tap('A');
+  const b = t.cur();
+  t.g.challenge(b.id, t.now); t.g.explain(a.id, '', t.now); t.g.vote(b.id, false, t.now);
+  assert.equal(t.s.deadline - t.now, 3000);
+});
+
+test('dropping out during a challenge never freezes it', () => {
+  const t = setup(['Ana', 'Ben', 'Cy']);
+  const a = t.cur();
+  t.tap('A');
+  const b = t.cur(), c = t.s.players.find(p => p !== a && p !== b);
+  t.g.challenge(b.id, t.now);
+  t.g.setOnline(a.id, false, t.now);
+  assert.equal(t.s.vote.stage, 'judge');
+  t.g.setOnline(b.id, false, t.now); t.g.setOnline(c.id, false, t.now);
+  assert.equal(t.s.phase, 'turn');
 });

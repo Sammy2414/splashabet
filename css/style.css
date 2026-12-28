@@ -137,6 +137,7 @@ h1{font-size:clamp(46px,13.5vw,104px);color:#fff;-webkit-text-stroke:clamp(9px,1
 #podium li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:2px solid #05313d1f}
 #podium b{color:var(--c)}
 #overwait:not(:empty){margin-top:14px}
+#explain{display:flex;gap:10px;margin-top:16px}#explain button{flex:1 0 96px}#explain input{flex:1 1 100%}
 #vote h2{font-size:30px}#vote p{margin-top:8px}
 
 dialog{width:min(520px,calc(100% - 28px));max-height:calc(100% - 28px);padding:24px;border:0;border-radius:28px;background:var(--cream);color:var(--ink)}
