@@ -113,32 +113,61 @@ test('typed mode checks the first letter and repeats', () => {
   assert.equal(t.s.words[0], 'apple');
 });
 
-test('a challenge that passes refloats the letter and costs a ring', () => {
-  const t = setup(['Ana', 'Ben', 'Cy'], { rings: 3 });
+test('a successful vote gives the turn back with a fresh lap and no ring lost', () => {
+  const t = setup(['Ana', 'Ben', 'Cy'], { rings: 3, lap: 10 });
   const a = t.cur();
   t.tap('J');
   const [b, c] = t.s.players.filter(p => p !== a);
+  t.wait(6000);
+  t.pick('D');                                  // the next player has already picked
   assert.equal(t.g.challenge(a.id, t.now), 'not-now');
   assert.equal(t.g.challenge(b.id, t.now), 'ok');
+  assert.equal(t.s.phase, 'vote');
   assert.equal(t.g.vote(a.id, true, t.now), 'not-now');
   t.g.vote(b.id, false, t.now);
   assert.equal(t.g.vote(b.id, false, t.now), 'not-now');
   t.g.vote(c.id, false, t.now);
   assert.equal(t.s.phase, 'turn');
+  assert.equal(t.cur(), a);
   assert.equal(t.s.sunk, '');
-  assert.deepEqual([a.rings, a.score], [2, 0]);
+  assert.deepEqual([a.rings, a.score], [3, 0]);
+  assert.equal(t.s.deadline - t.now, 10000);
+  t.tap('K');
+  assert.equal(t.cur(), b);
+});
+
+test('with two players the challenger decides, online or on one device', () => {
+  for (const local of [false, true]) {
+    const t = setup(['Ana', 'Ben'], {}, { local });
+    const a = t.cur();
+    t.tap('A');
+    assert.equal(t.g.challenge(t.cur().id, t.now), 'ok');
+    assert.equal(t.s.phase, 'turn');
+    assert.equal(t.cur(), a);
+    assert.equal(t.s.sunk, '');
+    assert.equal(a.rings, 3);
+  }
+});
+
+test('a rejected typed word cannot be sent again', () => {
+  const t = setup(['Ana', 'Ben'], { mode: 'type' });
+  t.pick('A', 'asdf');
+  t.g.challenge(t.cur().id, t.now);
+  assert.equal(t.pick('A', 'asdf'), 'repeat');
+  assert.equal(t.pick('A', 'apple'), 'ok');
 });
 
 test('ties and silence keep the word, and the lap resumes instead of restarting', () => {
-  const t = setup(['Ana', 'Ben'], { lap: 20 });
+  const t = setup(['Ana', 'Ben', 'Cy'], { lap: 20 });
   const a = t.cur();
   t.tap('A');
   t.wait(15000);
-  const b = t.cur();
+  const b = t.cur(), c = t.s.players.find(p => p !== a && p !== b);
   t.g.challenge(b.id, t.now);
   t.g.vote(b.id, false, t.now);
-  t.g.vote(a.id, true, t.now);
+  t.g.vote(c.id, true, t.now);
   assert.equal(t.s.sunk, 'A');
+  assert.equal(t.cur(), b);
   assert.ok(t.s.deadline - t.now < 7000);
   t.tap('B');
   t.g.challenge(a.id, t.now);

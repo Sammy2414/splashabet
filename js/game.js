@@ -207,15 +207,15 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
     return 'ok';
   }
 
-  // Anyone but the last tapper may question the last word. Everyone else
-  // votes; with only two swimmers the tapper votes too, and a tie keeps it.
+  // Anyone but the last tapper may challenge the last answer. With two
+  // players the challenger decides; with more, everyone else votes.
   function challenge(id, now) {
     if (g.phase !== 'turn' || !g.last?.open || g.solo) return 'not-now';
     if (!g.local && (g.last.id === id || !get(id)?.online)) return 'not-now';
-    let voters = g.players.filter(p => p.online && p.id !== g.last.id).map(p => p.id);
-    if (voters.length < 2 && get(g.last.id)?.online) voters.push(g.last.id);
+    const voters = g.players.filter(p => p.online && p.id !== g.last.id).map(p => p.id);
     g.last.open = false;
     g.vote = { by: g.local ? 0 : id, voters, yes: [], no: [], left: Math.max(0, g.deadline - now) };
+    if (voters.length < 2) { closeVote(now, true); return 'ok'; }
     g.phase = 'vote';
     g.deadline = g.local ? 0 : now + T.vote;
     tell('vote', { id });
@@ -243,13 +243,18 @@ export function createGame({ local = false, settings } = {}, random = Math.rando
     const p = g.last && get(g.last.id);
     g.vote = null;
     if (tossed && p) {
-      const { letter, word } = g.last;
+      // The letter comes back and so does the turn, with a fresh clock. The
+      // rejected word stays on the used list, so it can't be sent again.
+      const { letter } = g.last;
       g.sunk = g.sunk.replace(letter, '');
-      g.words = g.words.filter(w => w !== word.toLowerCase());
       p.score--;
-      p.rings--;
+      g.last = null;
       tell('tossed', { id: p.id, letter });
-      if (finished()) return end(now);
+      if (p.online && p.rings > 0) {
+        unsink();
+        g.turn = g.players.indexOf(p);
+        return startLap(now);
+      }
     } else tell('kept', { id: p?.id ?? 0 });
     g.last = null;
     if (!(current()?.rings > 0 && current().online)) { unsink(); advance(); return startLap(now); }

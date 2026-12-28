@@ -133,7 +133,7 @@ function report(n) {
     case 'sink': say(`${name}: ${n.word || n.letter}`); if (view.pending) play('pick'); break;
     case 'caught': say(''); scene?.chomp(); play('gulp'); if (local() || n.id === me) navigator.vibrate?.([90, 60, 200]); break;
     case 'sweep': say(''); play('win'); break;
-    case 'tossed': say(`${n.letter} is back. ${name}: −1 ring`); play('no'); break;
+    case 'tossed': say(name === 'You' ? 'Challenged! Try again' : `${name} tries again`); play('no'); break;
     case 'kept': say('It counts'); break;
     case 'vote': play('vote'); break;
     case 'over': play('win'); scene?.party(); break;
